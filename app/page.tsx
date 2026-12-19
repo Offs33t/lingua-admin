@@ -19,6 +19,11 @@ import {
 import { connection } from "next/server";
 import SubscriptionsPanel from "./SubscriptionsPanel";
 import PaymentRequests from "./PaymentRequests";
+import TeacherEarningsPanel, { type TeacherPayoutItem } from "./TeacherEarningsPanel";
+import AdminTeachersPanel, {
+  type PendingPayout,
+  type StaffMember,
+} from "./AdminTeachersPanel";
 
 const input =
   "w-full rounded-xl border border-white/10 bg-[#121520] px-3 py-2 text-sm text-white placeholder:text-gray-400 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/30";
@@ -59,44 +64,198 @@ async function TeacherContent() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role")
+    .select("role, full_name, specialty, bio, avatar_url, commission_rate")
     .eq("id", user.id)
     .single();
-  if (profile?.role !== "teacher") redirect("/login");
+  if (profile?.role !== "teacher" && profile?.role !== "admin") {
+    redirect("/login");
+  }
 
-  const [{ data: grades }, { data: courses }, { data: lessons }] =
-    await Promise.all([
-      supabase.from("grades").select("*").order("sort_order").order("created_at"),
-      supabase.from("courses").select("*").order("sort_order").order("created_at"),
-      supabase.from("lessons").select("*").order("sort_order").order("created_at"),
-    ]);
+  const isAdmin = profile.role === "admin";
+
+  const [
+    { data: grades },
+    { data: allCourses },
+    { data: lessons },
+    { data: earningsRows },
+    { data: payoutRows },
+    { data: staffProfiles },
+  ] = await Promise.all([
+    supabase.from("grades").select("*").order("sort_order").order("created_at"),
+    supabase.from("courses").select("*").order("sort_order").order("created_at"),
+    supabase.from("lessons").select("*").order("sort_order").order("created_at"),
+    supabase
+      .from("teacher_earnings")
+      .select("teacher_id, gross_amount, platform_fee, teacher_net"),
+    supabase
+      .from("teacher_payouts")
+      .select("id, teacher_id, amount, method, destination, status, created_at")
+      .order("created_at", { ascending: false })
+      .limit(50),
+    isAdmin
+      ? supabase
+          .from("profiles")
+          .select("id, full_name, role, specialty, commission_rate")
+          .in("role", ["teacher", "admin"])
+          .order("created_at")
+      : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+  ]);
+
+  const courses = isAdmin
+    ? (allCourses ?? [])
+    : (allCourses ?? []).filter((c) => c.instructor_id === user.id);
+
+  // My earnings summary
+  const myEarnings = (earningsRows ?? []).filter((e) => e.teacher_id === user.id);
+  const grossTotal = Math.round(
+    myEarnings.reduce((s, e) => s + Number(e.gross_amount ?? 0), 0) * 100
+  ) / 100;
+  const platformFeeTotal = Math.round(
+    myEarnings.reduce((s, e) => s + Number(e.platform_fee ?? 0), 0) * 100
+  ) / 100;
+  const netTotal = Math.round(
+    myEarnings.reduce((s, e) => s + Number(e.teacher_net ?? 0), 0) * 100
+  ) / 100;
+
+  const myPayouts: TeacherPayoutItem[] = (payoutRows ?? [])
+    .filter((p) => p.teacher_id === user.id)
+    .map((p) => ({
+      id: p.id as string,
+      amount: Number(p.amount ?? 0),
+      method: (p.method as string) || "vodafone_cash",
+      destination: (p.destination as string) || "",
+      status: (p.status as string) || "pending",
+      created_at: p.created_at as string,
+    }));
+
+  const myOut = myPayouts
+    .filter((p) => p.status === "pending" || p.status === "paid")
+    .reduce((s, p) => s + p.amount, 0);
+  const availableBalance = Math.max(0, Math.round((netTotal - myOut) * 100) / 100);
+
+  // Admin overview of all teachers & pending payouts
+  const staffList: StaffMember[] = isAdmin
+    ? (staffProfiles ?? []).map((sp) => {
+        const sid = sp.id as string;
+        const tEarn = (earningsRows ?? []).filter((e) => e.teacher_id === sid);
+        return {
+          id: sid,
+          full_name: (sp.full_name as string | null) || "أستاذ",
+          role: (sp.role as string) || "teacher",
+          specialty: (sp.specialty as string | null) ?? null,
+          commission_rate: Number(sp.commission_rate ?? 20),
+          course_count: (allCourses ?? []).filter((c) => c.instructor_id === sid).length,
+          gross_sales:
+            Math.round(
+              tEarn.reduce((s, e) => s + Number(e.gross_amount ?? 0), 0) * 100
+            ) / 100,
+          platform_fee:
+            Math.round(
+              tEarn.reduce((s, e) => s + Number(e.platform_fee ?? 0), 0) * 100
+            ) / 100,
+          teacher_net:
+            Math.round(
+              tEarn.reduce((s, e) => s + Number(e.teacher_net ?? 0), 0) * 100
+            ) / 100,
+        };
+      })
+    : [];
+
+  const totalPlatformRevenue =
+    Math.round(
+      (earningsRows ?? []).reduce((s, e) => s + Number(e.platform_fee ?? 0), 0) *
+        100
+    ) / 100;
+
+  const pendingPayouts: PendingPayout[] = isAdmin
+    ? (payoutRows ?? [])
+        .filter((p) => p.status === "pending")
+        .map((p) => ({
+          id: p.id as string,
+          teacher_name:
+            staffList.find((s) => s.id === p.teacher_id)?.full_name ?? "مدرس",
+          amount: Number(p.amount ?? 0),
+          method: (p.method as string) || "vodafone_cash",
+          destination: (p.destination as string) || "",
+          created_at: p.created_at as string,
+        }))
+    : [];
 
   return (
     <div className="mt-8 space-y-8 text-white">
-      <PaymentRequests />
-      <SubscriptionsPanel />
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-white/10 bg-[#161926]/95 px-6 py-4 shadow-lg">
+        <div>
+          <p className="text-xs text-gray-400">مرحباً بك</p>
+          <p className="text-lg font-bold text-white">
+            أ. {(profile.full_name as string | null) || "عضو هيئة التدريس"}
+          </p>
+        </div>
+        <span
+          className={`rounded-full px-4 py-1 text-xs font-bold ${
+            isAdmin
+              ? "bg-emerald-500/20 text-emerald-300"
+              : "bg-brand/20 text-brand"
+          }`}
+        >
+          {isAdmin ? "صلاحية الإدارة الكاملة (Admin)" : "حساب مدرس (كورساتك فقط)"}
+        </span>
+      </div>
 
-      <form
-        action={addGrade}
-        className="flex gap-3 rounded-3xl border border-white/10 bg-[#161926]/95 p-5 shadow-lg"
-      >
-        <input
-          name="title"
-          required
-          placeholder="سنة جديدة (مثلاً: تالتة إعدادي / تالتة ثانوي)"
-          className={input}
-        />
-        <button className="btn-shine shrink-0 rounded-full bg-brand px-5 text-sm font-semibold text-white transition hover:bg-brand-dark active:scale-95">
-          إضافة سنة
-        </button>
-      </form>
+      {isAdmin && (
+        <>
+          <AdminTeachersPanel
+            teachers={staffList}
+            pendingPayouts={pendingPayouts}
+            totalPlatformRevenue={totalPlatformRevenue}
+          />
+          <PaymentRequests />
+          <SubscriptionsPanel />
+        </>
+      )}
+
+      <TeacherEarningsPanel
+        profile={{
+          full_name: (profile.full_name as string | null) ?? "",
+          specialty: (profile.specialty as string | null) ?? "",
+          bio: (profile.bio as string | null) ?? "",
+          avatar_url: (profile.avatar_url as string | null) ?? "",
+        }}
+        grossTotal={grossTotal}
+        platformFeeTotal={platformFeeTotal}
+        netTotal={netTotal}
+        availableBalance={availableBalance}
+        commissionRate={Number(profile.commission_rate ?? 20)}
+        salesCount={myEarnings.length}
+        payouts={myPayouts}
+      />
+
+      {isAdmin && (
+        <form
+          action={addGrade}
+          className="flex gap-3 rounded-3xl border border-white/10 bg-[#161926]/95 p-5 shadow-lg"
+        >
+          <input
+            name="title"
+            required
+            placeholder="سنة جديدة (مثلاً: تالتة إعدادي / تالتة ثانوي)"
+            className={input}
+          />
+          <button className="btn-shine shrink-0 rounded-full bg-brand px-5 text-sm font-semibold text-white transition hover:bg-brand-dark active:scale-95">
+            إضافة سنة
+          </button>
+        </form>
+      )}
 
       {(grades ?? []).length === 0 && (
-        <p className="text-center text-gray-400">ابدأ بإضافة سنة دراسية.</p>
+        <p className="text-center text-gray-400">
+          {isAdmin
+            ? "ابدأ بإضافة سنة دراسية."
+            : "لم تضف الإدارة سنوات دراسية بعد."}
+        </p>
       )}
 
       {(grades ?? []).map((g) => {
-        const gradeCourses = (courses ?? []).filter((c) => c.grade_id === g.id);
+        const gradeCourses = courses.filter((c) => c.grade_id === g.id);
         return (
           <section
             key={g.id}
@@ -104,15 +263,17 @@ async function TeacherContent() {
           >
             <div className="flex items-center justify-between">
               <h2 className="text-xl font-bold text-white">{g.title}</h2>
-              <form action={deleteItem}>
-                <Hidden name="table" value="grades" />
-                <Hidden name="id" value={g.id} />
-                <ConfirmDeleteButton
-                  label="حذف السنة"
-                  confirmMessage={`هل أنت متأكد من حذف "${g.title}" وكل الكورسات والمحاضرات المرتبطة بها؟`}
-                  className={`${smallBtn} bg-rose-500/20 text-rose-300 hover:bg-rose-500/30`}
-                />
-              </form>
+              {isAdmin && (
+                <form action={deleteItem}>
+                  <Hidden name="table" value="grades" />
+                  <Hidden name="id" value={g.id} />
+                  <ConfirmDeleteButton
+                    label="حذف السنة"
+                    confirmMessage={`هل أنت متأكد من حذف "${g.title}" وكل الكورسات والمحاضرات المرتبطة بها؟`}
+                    className={`${smallBtn} bg-rose-500/20 text-rose-300 hover:bg-rose-500/30`}
+                  />
+                </form>
+              )}
             </div>
 
             <form

@@ -36,7 +36,7 @@ export default function AdminLoginPage() {
         .eq("id", data.user.id)
         .single();
 
-      if (profile?.role !== "teacher") {
+      if (profile?.role !== "teacher" && profile?.role !== "admin") {
         await supabase.auth.signOut();
         setError("هذا الحساب ليس لديه صلاحية الدخول للوحة الإدارة والمدرسين.");
         setLoading(false);

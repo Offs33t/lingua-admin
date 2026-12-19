@@ -13,12 +13,25 @@ async function requireTeacher() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role")
+    .select("role, full_name")
     .eq("id", user.id)
     .single();
 
-  if (profile?.role !== "teacher") throw new Error("غير مصرّح");
-  return { supabase, userId: user.id };
+  if (profile?.role !== "teacher" && profile?.role !== "admin") {
+    throw new Error("غير مصرّح");
+  }
+  return {
+    supabase,
+    userId: user.id,
+    isAdmin: profile.role === "admin",
+    fullName: (profile.full_name as string | null)?.trim() || null,
+  };
+}
+
+async function requireAdmin() {
+  const staff = await requireTeacher();
+  if (!staff.isAdmin) throw new Error("هذه العملية للأدمن فقط");
+  return staff;
 }
 
 function text(form: FormData, key: string) {
@@ -33,7 +46,7 @@ function parsePrice(form: FormData, key: string): number {
 
 export async function addGrade(form: FormData) {
   try {
-    const { supabase } = await requireTeacher();
+    const { supabase } = await requireAdmin();
     const title = text(form, "title");
     if (!title) return;
     const { error } = await supabase.from("grades").insert({ title });
@@ -46,13 +59,13 @@ export async function addGrade(form: FormData) {
 
 export async function addCourse(form: FormData) {
   try {
-    const { supabase, userId } = await requireTeacher();
+    const { supabase, userId, fullName } = await requireTeacher();
     const title = text(form, "title");
     const grade_id = text(form, "grade_id");
     if (!title || !grade_id || !isValidUuid(grade_id)) return;
 
     const subject = text(form, "subject") || "عام";
-    const teacher_name = text(form, "teacher_name") || null;
+    const teacher_name = text(form, "teacher_name") || fullName;
     const price = parsePrice(form, "price");
     const cover_url = sanitizeHttpUrl(text(form, "cover_url"));
 
@@ -332,7 +345,7 @@ export async function topUpWalletByEmailWithState(
   form: FormData
 ): Promise<TeacherActionState> {
   try {
-    const { supabase } = await requireTeacher();
+    const { supabase } = await requireAdmin();
     const email = text(form, "email").toLowerCase();
     const amount = Number(text(form, "amount"));
     if (!email || !Number.isFinite(amount) || amount <= 0 || amount > 1000000) {
@@ -388,7 +401,7 @@ export async function topUpWalletByEmailWithState(
 
 export async function topUpWalletByEmail(form: FormData) {
   try {
-    const { supabase } = await requireTeacher();
+    const { supabase } = await requireAdmin();
     const email = text(form, "email").toLowerCase();
     const amount = Number(text(form, "amount"));
     if (!email || !Number.isFinite(amount) || amount <= 0 || amount > 1000000) return;
@@ -421,7 +434,7 @@ export async function topUpWalletByEmail(form: FormData) {
 
 export async function approvePayment(form: FormData) {
   try {
-    const { supabase } = await requireTeacher();
+    const { supabase } = await requireAdmin();
     const id = text(form, "id");
     if (!id || !isValidUuid(id)) return;
 
@@ -492,7 +505,7 @@ export async function approvePayment(form: FormData) {
 
 export async function rejectPayment(form: FormData) {
   try {
-    const { supabase } = await requireTeacher();
+    const { supabase } = await requireAdmin();
     const id = text(form, "id");
     if (!id || !isValidUuid(id)) return;
     await supabase
@@ -521,5 +534,153 @@ export async function togglePrerequisite(form: FormData) {
     revalidatePath("/courses");
   } catch (err) {
     console.error("togglePrerequisite error:", err);
+  }
+}
+
+export async function manageTeacherAction(
+  _prev: TeacherActionState,
+  form: FormData
+): Promise<TeacherActionState> {
+  try {
+    const { supabase } = await requireAdmin();
+    const email = text(form, "email").toLowerCase();
+    const role = text(form, "role") || "teacher";
+    const specialty = text(form, "specialty");
+    const bio = text(form, "bio");
+    const commissionRate = Number(text(form, "commission_rate"));
+
+    if (!email) {
+      return { status: "error", message: "أدخل البريد الإلكتروني لحساب المدرس." };
+    }
+    if (!Number.isFinite(commissionRate) || commissionRate < 0 || commissionRate > 100) {
+      return { status: "error", message: "نسبة العمولة يجب أن تكون بين 0% و 100%." };
+    }
+
+    const { data, error } = await supabase.rpc("set_teacher_account", {
+      p_email: email,
+      p_role: role,
+      p_specialty: specialty || null,
+      p_commission_rate: commissionRate,
+      p_bio: bio || null,
+    });
+
+    if (error) {
+      return { status: "error", message: `تعذر التحديث: ${error.message}` };
+    }
+
+    const res = data as { ok?: boolean; error?: string } | null;
+    if (!res?.ok) {
+      return { status: "error", message: res?.error ?? "تعذر تحديث حساب المدرس." };
+    }
+
+    revalidatePath("/");
+    return {
+      status: "success",
+      message: `تم تحديث حساب ${email} (${role}) بعمولة منصة ${commissionRate}% بنجاح ✓`,
+    };
+  } catch (err) {
+    console.error("manageTeacherAction error:", err);
+    return { status: "error", message: "حدث خطأ غير متوقع." };
+  }
+}
+
+export async function updateMyTeacherProfileAction(
+  _prev: TeacherActionState,
+  form: FormData
+): Promise<TeacherActionState> {
+  try {
+    const { supabase, userId } = await requireTeacher();
+    const fullName = text(form, "full_name").slice(0, 80);
+    const specialty = text(form, "specialty").slice(0, 80);
+    const bio = text(form, "bio").slice(0, 500);
+    const avatarUrl = sanitizeHttpUrl(text(form, "avatar_url"));
+
+    if (!fullName) {
+      return { status: "error", message: "أدخل الاسم." };
+    }
+
+    const { error } = await supabase
+      .from("profiles")
+      .update({
+        full_name: fullName,
+        specialty: specialty || null,
+        bio: bio || null,
+        avatar_url: avatarUrl,
+      })
+      .eq("id", userId);
+
+    if (error) {
+      return { status: "error", message: `تعذر حفظ الملف الشخصي: ${error.message}` };
+    }
+
+    revalidatePath("/");
+    return { status: "success", message: "تم تحديث ملفك التعريفي بنجاح ✓" };
+  } catch (err) {
+    console.error("updateMyTeacherProfileAction error:", err);
+    return { status: "error", message: "حدث خطأ غير متوقع." };
+  }
+}
+
+export async function requestPayoutAction(
+  _prev: TeacherActionState,
+  form: FormData
+): Promise<TeacherActionState> {
+  try {
+    const { supabase } = await requireTeacher();
+    const amount = Number(text(form, "amount"));
+    const method = text(form, "method") || "vodafone_cash";
+    const destination = text(form, "destination");
+
+    if (!Number.isFinite(amount) || amount < 50) {
+      return { status: "error", message: "الحد الأدنى لطلب السحب هو 50 ج.م." };
+    }
+    if (!destination) {
+      return { status: "error", message: "أدخل رقم المحفظة أو الحساب." };
+    }
+
+    const { data, error } = await supabase.rpc("request_teacher_payout", {
+      p_amount: amount,
+      p_method: method,
+      p_destination: destination,
+    });
+
+    if (error) {
+      return { status: "error", message: `تعذر إرسال الطلب: ${error.message}` };
+    }
+
+    const res = data as { ok?: boolean; error?: string; requested?: number } | null;
+    if (!res?.ok) {
+      return { status: "error", message: res?.error ?? "تعذر إرسال طلب السحب." };
+    }
+
+    revalidatePath("/");
+    return {
+      status: "success",
+      message: `تم إرسال طلب سحب بقيمة ${res.requested ?? amount} ج.م بنجاح ✓`,
+    };
+  } catch (err) {
+    console.error("requestPayoutAction error:", err);
+    return { status: "error", message: "حدث خطأ غير متوقع." };
+  }
+}
+
+export async function processPayoutAction(form: FormData) {
+  try {
+    const { supabase } = await requireAdmin();
+    const id = text(form, "id");
+    const status = text(form, "status");
+    const note = text(form, "admin_note");
+    if (!id || !isValidUuid(id)) return;
+    if (status !== "paid" && status !== "rejected") return;
+
+    await supabase.rpc("process_teacher_payout", {
+      p_payout_id: id,
+      p_status: status,
+      p_admin_note: note || null,
+    });
+
+    revalidatePath("/");
+  } catch (err) {
+    console.error("processPayoutAction error:", err);
   }
 }
