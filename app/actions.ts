@@ -104,10 +104,12 @@ export async function addLesson(form: FormData) {
     const homework_url = sanitizeHttpUrl(text(form, "homework_url"));
     const homework_title =
       text(form, "homework_title") || (homework_url ? "واجب المحاضرة" : null);
+    const unit_title = text(form, "unit_title") || null;
 
     const { error } = await supabase.from("lessons").insert({
       title,
       course_id,
+      unit_title,
       description: text(form, "description") || null,
       is_free: form.get("is_free") === "on",
       video_url,
@@ -235,11 +237,13 @@ export async function editItem(
 
     const homework_title =
       text(form, "homework_title") || (homework_url ? "واجب المحاضرة" : null);
+    const unit_title = text(form, "unit_title") || null;
 
     const { error } = await supabase
       .from("lessons")
       .update({
         title,
+        unit_title,
         description: text(form, "description") || null,
         video_url,
         homework_url,

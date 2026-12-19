@@ -17,6 +17,7 @@ export default function EditToggle({
   teacherName,
   price,
   coverUrl,
+  unitTitle,
   videoUrl,
   homeworkTitle,
   homeworkUrl,
@@ -29,6 +30,7 @@ export default function EditToggle({
   teacherName?: string | null;
   price?: number | string | null;
   coverUrl?: string | null;
+  unitTitle?: string | null;
   videoUrl?: string | null;
   homeworkTitle?: string | null;
   homeworkUrl?: string | null;
@@ -166,14 +168,26 @@ export default function EditToggle({
               <>
                 <div>
                   <label className="mb-1 block text-xs text-gray-300">
-                    رابط فيديو المحاضرة (YouTube أو MP4)
+                    اسم الوحدة / القسم (اختياري)
+                  </label>
+                  <input
+                    name="unit_title"
+                    type="text"
+                    defaultValue={unitTitle ?? ""}
+                    placeholder="مثلاً: الوحدة الأولى - الأساسيات"
+                    className={fieldClass}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-gray-300">
+                    رابط الفيديو (Bunny Stream / HLS .m3u8 / YouTube / Vimeo / MP4)
                   </label>
                   <input
                     name="video_url"
                     type="text"
                     dir="ltr"
                     defaultValue={videoUrl ?? ""}
-                    placeholder="https://youtube.com/watch?v=... أو youtu.be/..."
+                    placeholder="https://iframe.mediadelivery.net/embed/... أو .m3u8 أو YouTube"
                     className={fieldClass}
                   />
                 </div>

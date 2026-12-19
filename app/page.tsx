@@ -422,6 +422,11 @@ async function TeacherContent() {
                                 بدون فيديو
                               </span>
                             )}
+                            {l.unit_title && (
+                              <span className="ms-1 rounded-full bg-indigo-500/20 px-2 py-0.5 text-[11px] font-semibold text-indigo-300">
+                                {l.unit_title}
+                              </span>
+                            )}
                             {l.homework_url && (
                               <span className="ms-1 rounded-full bg-brand/20 px-2 py-0.5 text-[11px] font-semibold text-brand">
                                 واجب مرفق ✓
@@ -435,6 +440,7 @@ async function TeacherContent() {
                               id={l.id}
                               title={l.title}
                               description={l.description}
+                              unitTitle={l.unit_title}
                               videoUrl={l.video_url}
                               homeworkTitle={l.homework_title}
                               homeworkUrl={l.homework_url}
@@ -505,10 +511,15 @@ async function TeacherContent() {
                       <Hidden name="course_id" value={c.id} />
                       <input name="title" required placeholder="عنوان المحاضرة الجديدة" className={input} />
                       <input
+                        name="unit_title"
+                        placeholder="اسم الوحدة (مثلاً: الوحدة الأولى - اختياري)"
+                        className={input}
+                      />
+                      <input
                         name="video_url"
                         type="text"
                         dir="ltr"
-                        placeholder="رابط فيديو المحاضرة (YouTube أو MP4)"
+                        placeholder="رابط الفيديو (Bunny Stream / HLS .m3u8 / YouTube / MP4)"
                         className={input}
                       />
                       <input
