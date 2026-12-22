@@ -2,37 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { requireAdmin, requireTeacher } from "@/lib/auth/dal";
+import { cairoLocalInputToUtcIso } from "@/lib/datetime";
 import { isValidUuid, sanitizeHttpUrl } from "@/lib/security";
-
-async function requireTeacher() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error("غير مسجّل");
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role, full_name")
-    .eq("id", user.id)
-    .single();
-
-  if (profile?.role !== "teacher" && profile?.role !== "admin") {
-    throw new Error("غير مصرّح");
-  }
-  return {
-    supabase,
-    userId: user.id,
-    isAdmin: profile.role === "admin",
-    fullName: (profile.full_name as string | null)?.trim() || null,
-  };
-}
-
-async function requireAdmin() {
-  const staff = await requireTeacher();
-  if (!staff.isAdmin) throw new Error("هذه العملية للأدمن فقط");
-  return staff;
-}
+import {
+  lessonAdvancedFieldsSchema,
+  platformSettingsSchema,
+} from "@/lib/validation";
 
 function text(form: FormData, key: string) {
   return String(form.get(key) ?? "").trim();
@@ -42,6 +18,60 @@ function parsePrice(form: FormData, key: string): number {
   const raw = Number(text(form, key));
   if (!Number.isFinite(raw) || raw < 0) return 0;
   return Math.round(raw * 100) / 100;
+}
+
+function parseNullableInt(raw: string): number | null {
+  if (!raw) return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return null;
+  return Math.trunc(n);
+}
+
+function parseLessonAdvancedFields(form: FormData) {
+  const rawProvider = text(form, "video_provider") || "direct";
+  const rawBunnyId = text(form, "bunny_video_id") || null;
+  const rawDuration = text(form, "duration_seconds");
+  const rawMaxViews = text(form, "max_views");
+  const rawValidityDays = text(form, "validity_days");
+  const rawMinWatch = text(form, "min_watch_percent_to_unlock_next");
+  const rawRequiredQuizId = text(form, "required_quiz_id") || null;
+
+  const parsed = lessonAdvancedFieldsSchema.safeParse({
+    video_provider: rawProvider,
+    bunny_video_id: rawBunnyId,
+    duration_seconds: rawDuration ? Number(rawDuration) : 0,
+    max_views: parseNullableInt(rawMaxViews),
+    validity_days: parseNullableInt(rawValidityDays),
+    min_watch_percent_to_unlock_next: rawMinWatch ? Number(rawMinWatch) : 75,
+    required_quiz_id: rawRequiredQuizId,
+    require_homework_submission: form.get("require_homework_submission") === "on",
+  });
+
+  if (!parsed.success) {
+    return {
+      ok: false as const,
+      error: parsed.error.issues[0]?.message ?? "بيانات إعدادات المحاضرة غير صالحة.",
+    };
+  }
+
+  const rawPublishAt = text(form, "publish_at");
+  const publish_at = rawPublishAt
+    ? cairoLocalInputToUtcIso(rawPublishAt)
+    : null;
+  if (rawPublishAt && !publish_at) {
+    return {
+      ok: false as const,
+      error: "تاريخ جدولة النشر غير صالح.",
+    };
+  }
+
+  return {
+    ok: true as const,
+    data: {
+      ...parsed.data,
+      publish_at,
+    },
+  };
 }
 
 export async function addGrade(form: FormData) {
@@ -68,6 +98,8 @@ export async function addCourse(form: FormData) {
     const teacher_name = text(form, "teacher_name") || fullName;
     const price = parsePrice(form, "price");
     const cover_url = sanitizeHttpUrl(text(form, "cover_url"));
+    const enforce_sequential_gating =
+      form.get("enforce_sequential_gating") === "on";
 
     const { error } = await supabase.from("courses").insert({
       title,
@@ -78,6 +110,7 @@ export async function addCourse(form: FormData) {
       price,
       cover_url,
       instructor_id: userId,
+      enforce_sequential_gating,
     });
 
     if (error) {
@@ -106,6 +139,12 @@ export async function addLesson(form: FormData) {
       text(form, "homework_title") || (homework_url ? "واجب المحاضرة" : null);
     const unit_title = text(form, "unit_title") || null;
 
+    const adv = parseLessonAdvancedFields(form);
+    if (!adv.ok) {
+      console.error("addLesson validation error:", adv.error);
+      return;
+    }
+
     const { error } = await supabase.from("lessons").insert({
       title,
       course_id,
@@ -115,6 +154,16 @@ export async function addLesson(form: FormData) {
       video_url,
       homework_url,
       homework_title,
+      video_provider: adv.data.video_provider,
+      bunny_video_id: adv.data.bunny_video_id || null,
+      duration_seconds: adv.data.duration_seconds,
+      max_views: adv.data.max_views,
+      validity_days: adv.data.validity_days,
+      publish_at: adv.data.publish_at,
+      min_watch_percent_to_unlock_next:
+        adv.data.min_watch_percent_to_unlock_next,
+      required_quiz_id: adv.data.required_quiz_id,
+      require_homework_submission: adv.data.require_homework_submission,
     });
 
     if (error) {
@@ -198,6 +247,8 @@ export async function editItem(
       if (rawCover && !cover_url) {
         return { ok: false, error: "رابط صورة الغلاف غير صالح." };
       }
+      const enforce_sequential_gating =
+        form.get("enforce_sequential_gating") === "on";
 
       const { error } = await supabase
         .from("courses")
@@ -208,6 +259,7 @@ export async function editItem(
           teacher_name,
           price,
           cover_url,
+          enforce_sequential_gating,
         })
         .eq("id", id);
 
@@ -239,6 +291,11 @@ export async function editItem(
       text(form, "homework_title") || (homework_url ? "واجب المحاضرة" : null);
     const unit_title = text(form, "unit_title") || null;
 
+    const adv = parseLessonAdvancedFields(form);
+    if (!adv.ok) {
+      return { ok: false, error: adv.error };
+    }
+
     const { error } = await supabase
       .from("lessons")
       .update({
@@ -248,6 +305,16 @@ export async function editItem(
         video_url,
         homework_url,
         homework_title,
+        video_provider: adv.data.video_provider,
+        bunny_video_id: adv.data.bunny_video_id || null,
+        duration_seconds: adv.data.duration_seconds,
+        max_views: adv.data.max_views,
+        validity_days: adv.data.validity_days,
+        publish_at: adv.data.publish_at,
+        min_watch_percent_to_unlock_next:
+          adv.data.min_watch_percent_to_unlock_next,
+        required_quiz_id: adv.data.required_quiz_id,
+        require_homework_submission: adv.data.require_homework_submission,
       })
       .eq("id", id);
 
@@ -343,6 +410,65 @@ export type TeacherActionState = {
   status: "idle" | "success" | "error";
   message?: string;
 };
+
+export async function updatePlatformSettingsAction(
+  _prev: TeacherActionState,
+  form: FormData
+): Promise<TeacherActionState> {
+  try {
+    const { supabase } = await requireAdmin();
+
+    const parsed = platformSettingsSchema.safeParse({
+      platform_name: text(form, "platform_name"),
+      vodafone_cash_number: text(form, "vodafone_cash_number"),
+      instapay_handle: text(form, "instapay_handle"),
+      support_whatsapp: text(form, "support_whatsapp"),
+      default_max_devices: text(form, "default_max_devices"),
+      default_lecture_views: text(form, "default_lecture_views"),
+      default_lecture_validity_days: text(
+        form,
+        "default_lecture_validity_days"
+      ),
+    });
+
+    if (!parsed.success) {
+      return {
+        status: "error",
+        message: parsed.error.issues[0]?.message ?? "البيانات المدخلة غير صالحة.",
+      };
+    }
+
+    const { error } = await supabase
+      .from("platform_settings")
+      .upsert(
+        {
+          id: 1,
+          ...parsed.data,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" }
+      );
+
+    if (error) {
+      return {
+        status: "error",
+        message: `تعذر حفظ إعدادات المنصة: ${error.message}`,
+      };
+    }
+
+    revalidatePath("/");
+    return {
+      status: "success",
+      message: "تم تحديث إعدادات المنصة بنجاح ✓",
+    };
+  } catch (err) {
+    console.error("updatePlatformSettingsAction error:", err);
+    return {
+      status: "error",
+      message: "حدث خطأ غير متوقع أثناء حفظ الإعدادات.",
+    };
+  }
+}
 
 export async function topUpWalletByEmailWithState(
   _prev: TeacherActionState,

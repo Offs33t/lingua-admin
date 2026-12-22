@@ -34,8 +34,25 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  // Refreshes expired auth tokens and persists updated cookies on the response
-  await supabase.auth.getUser();
+  // Lightweight JWT claims verification & session cookie refresh at the proxy layer.
+  // Full user/role authorization is enforced server-side in lib/auth/dal.ts via getUser().
+  const { data } = await supabase.auth.getClaims();
+  const isAuthenticated = Boolean(data?.claims?.sub);
+  const { pathname } = request.nextUrl;
+
+  if (
+    !isAuthenticated &&
+    pathname !== "/login" &&
+    !pathname.startsWith("/api/")
+  ) {
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = "/login";
+    const redirectResponse = NextResponse.redirect(loginUrl);
+    response.cookies.getAll().forEach((cookie) => {
+      redirectResponse.cookies.set(cookie);
+    });
+    return redirectResponse;
+  }
 
   return response;
 }
