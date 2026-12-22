@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 import {
+  getStudentWhatsappReportAction,
   grantLessonExtensionAction,
   resetStudentDevicesAction,
   revokeStudentDeviceAction,
@@ -9,7 +11,46 @@ import {
   toggleLessonOverrideAction,
   updateStudentSecurityAction,
   type SearchedStudent,
+  type StudentWhatsappReport,
 } from "./student-security-actions";
+
+function formatEgyptWhatsappNumber(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  let digits = raw.replace(/\D/g, "");
+  if (!digits) return null;
+  if (digits.startsWith("0020")) digits = digits.slice(2);
+  if (digits.startsWith("01") && digits.length === 11) {
+    digits = `2${digits}`;
+  } else if (digits.startsWith("1") && digits.length === 10) {
+    digits = `20${digits}`;
+  }
+  return digits.length >= 11 ? digits : null;
+}
+
+function buildWhatsappMessage(report: StudentWhatsappReport): string {
+  const quizLine = report.latest_quiz
+    ? `📝 آخر امتحان (${report.latest_quiz.title}): ${report.latest_quiz.score}/${report.latest_quiz.max_score || 100} (${report.latest_quiz.percentage}%) — ${report.latest_quiz.passed ? "ناجح ✓" : "يحتاج مراجعة"}`
+    : "📝 الامتحانات: لم يؤدِ امتحانات بعد";
+
+  const hwLine =
+    report.homework.total > 0
+      ? `📚 الواجبات: ${report.homework.approved} مقبول · ${report.homework.submitted} قيد المراجعة · ${report.homework.needs_revision} يحتاج تعديل (الإجمالي: ${report.homework.total})`
+      : "📚 الواجبات: لا توجد واجبات مسلّمة حتى الآن";
+
+  return [
+    `السلام عليكم ورحمة الله وبركاته، ولي أمر الطالب/ة *${report.full_name}* 🌷`,
+    `إليكم ملخص المتابعة الأكاديمية من منصة *Lingua*:`,
+    "",
+    `🎓 المحاضرات المكتملة: *${report.completed_lessons}* محاضرة`,
+    quizLine,
+    hwLine,
+    "",
+    `🔗 لمتابعة التقرير التفصيلي عبر بوابة ولي الأمر:`,
+    report.parent_portal_url,
+    "",
+    `مع أطيب التمنيات بالتفوق والنجاح الدائم 🌟`,
+  ].join("\n");
+}
 
 const input =
   "w-full rounded-xl border border-white/[0.08] bg-[#090A0F] px-3 py-2 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-[#F43F5E] focus:ring-2 focus:ring-[#F43F5E]/25";
@@ -53,6 +94,45 @@ export default function StudentSecurityPanel({
   const [banReasonByStudent, setBanReasonByStudent] = useState<
     Record<string, string>
   >({});
+
+  // WhatsApp Parent Report preview modal state
+  const [waPreview, setWaPreview] = useState<{
+    studentName: string;
+    parentPhone: string | null;
+    message: string;
+  } | null>(null);
+  const [copiedReport, setCopiedReport] = useState(false);
+
+  function handleOpenWhatsappReport(student: SearchedStudent) {
+    setFeedback(null);
+    setCopiedReport(false);
+    startTransition(async () => {
+      const res = await getStudentWhatsappReportAction(student.id);
+      if (!res.ok || !res.report) {
+        setFeedback({
+          type: "error",
+          text: res.error ?? "تعذر تجهيز تقرير ولي الأمر.",
+        });
+        return;
+      }
+      setWaPreview({
+        studentName: res.report.full_name,
+        parentPhone: res.report.parent_phone ?? student.parent_phone ?? null,
+        message: buildWhatsappMessage(res.report),
+      });
+    });
+  }
+
+  async function handleCopyReport() {
+    if (!waPreview) return;
+    try {
+      await navigator.clipboard.writeText(waPreview.message);
+      setCopiedReport(true);
+      setTimeout(() => setCopiedReport(false), 2500);
+    } catch {
+      setFeedback({ type: "error", text: "تعذر النسخ تلقائياً، انسخ النص يدوياً." });
+    }
+  }
 
   function runSearch(q = query) {
     setFeedback(null);
@@ -303,14 +383,24 @@ export default function StudentSecurityPanel({
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  disabled={isPending}
-                  onClick={() => handleResetDevices(s)}
-                  className="rounded-full bg-amber-500/20 px-3.5 py-1.5 text-xs font-bold text-amber-300 transition hover:bg-amber-500/30 disabled:opacity-50"
-                >
-                  تصفير كل الأجهزة ({activeDevices.length}/{s.max_devices})
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => handleOpenWhatsappReport(s)}
+                    className="rounded-full bg-emerald-500/20 px-3.5 py-1.5 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500/30 disabled:opacity-50"
+                  >
+                    تقرير واتساب لولي الأمر
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => handleResetDevices(s)}
+                    className="rounded-full bg-amber-500/20 px-3.5 py-1.5 text-xs font-bold text-amber-300 transition hover:bg-amber-500/30 disabled:opacity-50"
+                  >
+                    تصفير كل الأجهزة ({activeDevices.length}/{s.max_devices})
+                  </button>
+                </div>
               </div>
 
               {/* Active Devices */}
@@ -541,6 +631,101 @@ export default function StudentSecurityPanel({
           );
         })}
       </div>
+
+      {waPreview &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+            onClick={() => setWaPreview(null)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-lg space-y-4 rounded-2xl border border-white/[0.08] bg-[#11131C] p-6 text-white shadow-2xl"
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-white/[0.08] pb-3">
+                <div>
+                  <h3 className="text-base font-bold text-white">
+                    تقرير واتساب لولي أمر: {waPreview.studentName}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    {waPreview.parentPhone ? (
+                      <>
+                        رقم ولي الأمر:{" "}
+                        <span dir="ltr" className="font-mono text-emerald-300">
+                          {waPreview.parentPhone}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-amber-300">
+                        لا يوجد رقم مسجّل لولي الأمر — يمكنك نسخ التقرير وإرساله يدوياً.
+                      </span>
+                    )}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setWaPreview(null)}
+                  className="rounded-lg border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-xs text-slate-300 hover:bg-white/10"
+                >
+                  إغلاق ✕
+                </button>
+              </div>
+
+              <textarea
+                rows={10}
+                value={waPreview.message}
+                onChange={(e) =>
+                  setWaPreview((prev) =>
+                    prev ? { ...prev, message: e.target.value } : null
+                  )
+                }
+                className={input}
+              />
+
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={handleCopyReport}
+                  className="rounded-xl border border-white/[0.08] bg-white/[0.06] px-4 py-2 text-xs font-bold text-slate-200 transition hover:bg-white/10"
+                >
+                  {copiedReport ? "تم النسخ ✓" : "نسخ التقرير"}
+                </button>
+                {(() => {
+                  const egyptPhone = formatEgyptWhatsappNumber(
+                    waPreview.parentPhone
+                  );
+                  const waHref = egyptPhone
+                    ? `https://wa.me/${egyptPhone}?text=${encodeURIComponent(
+                        waPreview.message
+                      )}`
+                    : null;
+                  return waHref ? (
+                    <a
+                      href={waHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-xl bg-emerald-500 px-5 py-2 text-xs font-bold text-white transition hover:bg-emerald-600"
+                    >
+                      إرسال عبر واتساب ↗
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled
+                      className="cursor-not-allowed rounded-xl bg-emerald-500/20 px-5 py-2 text-xs font-bold text-emerald-300/50"
+                    >
+                      إرسال عبر واتساب ↗
+                    </button>
+                  );
+                })()}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </section>
   );
 }
