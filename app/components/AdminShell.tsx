@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { MessageSquare } from "lucide-react";
 import LogoutButton from "@/app/LogoutButton";
 
 export type DashboardSection =
@@ -29,6 +30,7 @@ const DASHBOARD_ITEMS: SidebarItem[] = [
 const ROUTE_ITEMS = [
   { href: "/quizzes", label: "الامتحانات وبنك الأسئلة", icon: "✎" },
   { href: "/homework", label: "مراجعة الواجبات", icon: "☑" },
+  { href: "/community", label: "المنتدى", icon: "community" },
 ] as const;
 
 export default function AdminShell({
@@ -42,7 +44,7 @@ export default function AdminShell({
   headerActions,
   children,
 }: {
-  activeRoute: "/" | "/quizzes" | "/homework";
+  activeRoute: "/" | "/quizzes" | "/homework" | "/community";
   activeSection?: DashboardSection;
   onSelectSection?: (section: DashboardSection) => void;
   isAdmin: boolean;
@@ -135,7 +137,13 @@ export default function AdminShell({
                   }}
                   className={commonClass}
                 >
-                  <span className="text-base leading-none">{item.icon}</span>
+                  <span className="flex items-center justify-center text-base leading-none">
+                  {item.icon === "community" ? (
+                    <MessageSquare className="h-4 w-4" />
+                  ) : (
+                    item.icon
+                  )}
+                </span>
                   {!isCompact && <span className="truncate">{item.label}</span>}
                 </button>
               );
@@ -149,7 +157,13 @@ export default function AdminShell({
                 onClick={() => setMobileOpen(false)}
                 className={commonClass}
               >
-                <span className="text-base leading-none">{item.icon}</span>
+                <span className="flex items-center justify-center text-base leading-none">
+                  {item.icon === "community" ? (
+                    <MessageSquare className="h-4 w-4" />
+                  ) : (
+                    item.icon
+                  )}
+                </span>
                 {!isCompact && <span className="truncate">{item.label}</span>}
               </Link>
             );
@@ -177,7 +191,13 @@ export default function AdminShell({
                     : "text-slate-300 hover:bg-white/[0.05] hover:text-white"
                 } ${isCompact ? "justify-center" : ""}`}
               >
-                <span className="text-base leading-none">{item.icon}</span>
+                <span className="flex items-center justify-center text-base leading-none">
+                  {item.icon === "community" ? (
+                    <MessageSquare className="h-4 w-4" />
+                  ) : (
+                    item.icon
+                  )}
+                </span>
                 {!isCompact && <span className="truncate">{item.label}</span>}
               </Link>
             );

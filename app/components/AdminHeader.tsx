@@ -1,16 +1,18 @@
 import Link from "next/link";
+import { MessageSquare } from "lucide-react";
 import LogoutButton from "@/app/LogoutButton";
 
 const NAV_ITEMS = [
-  { href: "/", label: "لوحة التحكم" },
-  { href: "/quizzes", label: "الامتحانات وبنك الأسئلة" },
-  { href: "/homework", label: "مراجعة الواجبات" },
+  { href: "/", label: "لوحة التحكم", isCommunity: false },
+  { href: "/quizzes", label: "الامتحانات وبنك الأسئلة", isCommunity: false },
+  { href: "/homework", label: "مراجعة الواجبات", isCommunity: false },
+  { href: "/community", label: "المنتدى", isCommunity: true },
 ] as const;
 
 export default function AdminHeader({
   activePath,
 }: {
-  activePath: "/" | "/quizzes" | "/homework";
+  activePath: "/" | "/quizzes" | "/homework" | "/community";
 }) {
   return (
     <header className="flex flex-wrap items-center justify-between gap-3">
@@ -24,20 +26,21 @@ export default function AdminHeader({
           </span>
         </Link>
 
-        <nav className="flex flex-wrap items-center gap-1.5 rounded-full border border-white/10 bg-[#161926]/90 p-1">
+        <nav className="flex flex-wrap items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#11131C]/90 p-1">
           {NAV_ITEMS.map((item) => {
             const active = activePath === item.href;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                   active
-                    ? "bg-brand text-white shadow-sm shadow-brand/30"
-                    : "text-gray-300 hover:bg-white/10 hover:text-white"
+                    ? "bg-[#F43F5E] text-white shadow-sm shadow-[#F43F5E]/30"
+                    : "text-slate-300 hover:bg-white/10 hover:text-white"
                 }`}
               >
-                {item.label}
+                {item.isCommunity && <MessageSquare className="h-3.5 w-3.5" />}
+                <span>{item.label}</span>
               </Link>
             );
           })}
