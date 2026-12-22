@@ -11,7 +11,7 @@ export default async function SubscriptionsPanel() {
     .order("wallet_balance", { ascending: false });
 
   return (
-    <section className="rounded-3xl border border-white/10 bg-[#161926]/95 p-6 text-white shadow-lg">
+    <section className="rounded-2xl border border-white/[0.08] bg-[#11131C]/90 p-5 text-white backdrop-blur-xl">
       <h2 className="text-xl font-bold">المحفظة وشحن الرصيد</h2>
       <p className="mt-1 text-xs text-gray-400">
         اشحن رصيد محفظة الطالب بإيميله ليتمكن من شراء الكورسات التي يريدها من رصيده.
@@ -28,7 +28,7 @@ export default async function SubscriptionsPanel() {
           {(wallets ?? []).map((w) => (
             <li
               key={w.id}
-              className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#1e2235] px-3 py-2 text-sm"
+              className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#090A0F]/80 px-3.5 py-2 text-sm"
             >
               <span className="font-medium text-white">
                 {(w.full_name as string | null) ?? "طالب"}

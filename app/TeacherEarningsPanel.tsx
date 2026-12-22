@@ -8,7 +8,7 @@ import {
 } from "./actions";
 
 const input =
-  "w-full rounded-xl border border-white/10 bg-[#121520] px-3 py-2 text-sm text-white placeholder:text-gray-400 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/30";
+  "w-full rounded-xl border border-white/[0.08] bg-[#090A0F] px-3 py-2 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-[#F43F5E] focus:ring-2 focus:ring-[#F43F5E]/25";
 
 const initialState: TeacherActionState = { status: "idle" };
 
@@ -57,7 +57,7 @@ export default function TeacherEarningsPanel({
   return (
     <div className="space-y-6">
       {/* Earnings Summary */}
-      <section className="rounded-3xl border border-white/10 bg-[#161926]/95 p-6 text-white shadow-lg">
+      <section className="rounded-2xl border border-white/[0.08] bg-[#11131C]/90 p-5 text-white backdrop-blur-xl">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-xl font-bold">أرباحي ومبيعاتي</h2>
@@ -167,7 +167,7 @@ export default function TeacherEarningsPanel({
       </section>
 
       {/* Teacher Public Profile Form */}
-      <section className="rounded-3xl border border-white/10 bg-[#161926]/95 p-6 text-white shadow-lg">
+      <section className="rounded-2xl border border-white/[0.08] bg-[#11131C]/90 p-5 text-white backdrop-blur-xl">
         <h2 className="text-lg font-bold">ملفي التعريفي على المنصة</h2>
         <p className="mt-0.5 text-xs text-gray-400">
           البيانات دي بتظهر للطلاب في صفحة المدرسين وصفحتك الخاصة.

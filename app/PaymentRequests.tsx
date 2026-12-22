@@ -46,7 +46,7 @@ export default async function PaymentRequests() {
   const nameOf = (id: string) => profileOf(id)?.full_name ?? "طالب";
 
   return (
-    <section className="rounded-3xl border border-white/10 bg-[#161926]/95 p-6 text-white shadow-lg">
+    <section className="rounded-2xl border border-white/[0.08] bg-[#11131C]/90 p-5 text-white backdrop-blur-xl">
       <h2 className="text-xl font-bold">
         طلبات الدفع وشحن المحفظة{" "}
         {(reqs ?? []).length > 0 && (
@@ -70,7 +70,7 @@ export default async function PaymentRequests() {
           return (
             <li
               key={r.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#1e2235] px-3 py-2 text-sm"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#090A0F]/80 px-3.5 py-2.5 text-sm"
             >
               <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2">

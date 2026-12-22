@@ -8,7 +8,7 @@ import {
 } from "./actions";
 
 const input =
-  "w-full rounded-xl border border-white/10 bg-[#121520] px-3 py-2 text-sm text-white placeholder:text-gray-400 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/30";
+  "w-full rounded-xl border border-white/[0.08] bg-[#090A0F] px-3 py-2 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-[#F43F5E] focus:ring-2 focus:ring-[#F43F5E]/25";
 
 const initialState: TeacherActionState = { status: "idle" };
 
@@ -45,7 +45,7 @@ export default function AdminTeachersPanel({
   const [state, action, pending] = useActionState(manageTeacherAction, initialState);
 
   return (
-    <section className="space-y-6 rounded-3xl border border-white/10 bg-[#161926]/95 p-6 text-white shadow-lg">
+    <section className="space-y-5 rounded-2xl border border-white/[0.08] bg-[#11131C]/90 p-5 text-white backdrop-blur-xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold">إدارة المدرسين وتقسيم الأرباح</h2>
@@ -62,7 +62,7 @@ export default function AdminTeachersPanel({
       {/* Add / Update Teacher Form */}
       <form
         action={action}
-        className="grid gap-3 rounded-2xl border border-white/10 bg-[#121520]/80 p-4 md:grid-cols-3"
+        className="grid gap-3 rounded-2xl border border-white/[0.08] bg-[#090A0F]/70 p-4 md:grid-cols-3"
       >
         <input
           name="email"
@@ -127,7 +127,7 @@ export default function AdminTeachersPanel({
           {teachers.map((t) => (
             <div
               key={t.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#1e2235] px-4 py-3 text-xs"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#090A0F]/70 px-4 py-3 text-xs"
             >
               <div>
                 <p className="font-bold text-white">

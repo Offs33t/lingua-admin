@@ -13,31 +13,53 @@
 }
 
 :root {
-  color-scheme: light;
-  --bg-cream: #fff9f9;
-  --bg-blush: #fde8ec;
-  --bg-surface: #ffffff;
-  --surface: #ffffff;
-  --surface-input: #fff9f9;
-  --accent-brand: #d64561;
-  --accent-brand-dark: #b02d48;
-  --text-ink: #2b1b20;
-  --text-main: #2b1b20;
-  --text-muted: #7a6a70;
+  color-scheme: dark;
+  --bg-cream: #090a0f;
+  --bg-blush: #11131c;
+  --bg-surface: #11131c;
+  --surface: #11131c;
+  --surface-input: #090a0f;
+  --accent-brand: #f43f5e;
+  --accent-brand-dark: #e11d48;
+  --text-ink: #f8fafc;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
 }
 
 html.dark {
   color-scheme: dark;
-  --bg-cream: #111520;
-  --bg-blush: #1c2333;
-  --bg-surface: #171c2b;
-  --surface: #171c2b;
-  --surface-input: #111520;
-  --accent-brand: #e1526e;
-  --accent-brand-dark: #c03854;
-  --text-ink: #f3f5f8;
-  --text-main: #f3f5f8;
-  --text-muted: #9aa6bd;
+  --bg-cream: #090a0f;
+  --bg-blush: #11131c;
+  --bg-surface: #11131c;
+  --surface: #11131c;
+  --surface-input: #090a0f;
+  --accent-brand: #f43f5e;
+  --accent-brand-dark: #e11d48;
+  --text-ink: #f8fafc;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}
+
+/* Obsidian Glass utility & custom scrollbars */
+.obsidian-card {
+  background: rgba(17, 19, 28, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(14px);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #090a0f;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(244, 63, 94, 0.45);
 }
 
 /* توحيد خلفيات الكروت والقوائم البيضاء في الوضع الليلي */

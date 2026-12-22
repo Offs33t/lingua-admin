@@ -1,15 +1,14 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { requireTeacher } from "@/lib/auth/dal";
-import AuthBackground from "@/app/components/AuthBackground";
-import AdminHeader from "@/app/components/AdminHeader";
+import AdminShell from "@/app/components/AdminShell";
 import HomeworkReviewPanel, {
   type HomeworkSubmissionItem,
 } from "./HomeworkReviewPanel";
 
 async function HomeworkContent() {
   await connection();
-  const { supabase, userId, isAdmin } = await requireTeacher({
+  const { supabase, userId, isAdmin, profile } = await requireTeacher({
     redirectOnFail: true,
   });
 
@@ -56,7 +55,13 @@ async function HomeworkContent() {
         .from("profiles")
         .select("id, full_name, student_code")
         .in("id", studentIds)
-    : { data: [] as { id: string; full_name: string | null; student_code: string | null }[] };
+    : {
+        data: [] as {
+          id: string;
+          full_name: string | null;
+          student_code: string | null;
+        }[],
+      };
 
   const studentMap = new Map(
     (profiles ?? []).map((p) => [
@@ -95,28 +100,34 @@ async function HomeworkContent() {
     };
   });
 
-  return <HomeworkReviewPanel submissions={submissions} />;
+  return (
+    <AdminShell
+      activeRoute="/homework"
+      isAdmin={isAdmin}
+      staffName={profile.full_name || "عضو هيئة التدريس"}
+      pageTitle="مراجعة واجبات الطلاب"
+      pageSubtitle="فتح ملفات الحلول عبر روابط مؤقتة آمنة (300s) واعتماد الدرجات والملاحظات"
+    >
+      <HomeworkReviewPanel submissions={submissions} />
+    </AdminShell>
+  );
 }
 
 function HomeworkSkeleton() {
   return (
-    <div className="mt-8 space-y-4">
-      <div className="h-32 animate-pulse rounded-3xl bg-white/10" />
-      <div className="h-48 animate-pulse rounded-3xl bg-white/10" />
+    <div className="min-h-screen bg-[#090A0F] p-8">
+      <div className="mx-auto max-w-[1600px] space-y-4">
+        <div className="h-32 animate-pulse rounded-2xl border border-white/[0.08] bg-[#11131C]" />
+        <div className="h-48 animate-pulse rounded-2xl border border-white/[0.08] bg-[#11131C]" />
+      </div>
     </div>
   );
 }
 
 export default function HomeworkPage() {
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#0c0e16] text-white">
-      <AuthBackground />
-      <div className="mx-auto max-w-5xl px-6 py-10">
-        <AdminHeader activePath="/homework" />
-        <Suspense fallback={<HomeworkSkeleton />}>
-          <HomeworkContent />
-        </Suspense>
-      </div>
-    </main>
+    <Suspense fallback={<HomeworkSkeleton />}>
+      <HomeworkContent />
+    </Suspense>
   );
 }

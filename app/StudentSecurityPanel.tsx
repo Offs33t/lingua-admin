@@ -12,7 +12,7 @@ import {
 } from "./student-security-actions";
 
 const input =
-  "w-full rounded-xl border border-white/10 bg-[#121520] px-3 py-2 text-sm text-white placeholder:text-gray-400 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/30";
+  "w-full rounded-xl border border-white/[0.08] bg-[#090A0F] px-3 py-2 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-[#F43F5E] focus:ring-2 focus:ring-[#F43F5E]/25";
 
 export type LessonOption = {
   id: string;
@@ -207,7 +207,7 @@ export default function StudentSecurityPanel({
   }
 
   return (
-    <section className="space-y-5 rounded-3xl border border-white/10 bg-[#161926]/95 p-6 text-white shadow-lg">
+    <section className="space-y-5 rounded-2xl border border-white/[0.08] bg-[#11131C]/90 p-5 text-white backdrop-blur-xl">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-xl font-bold">
@@ -254,7 +254,7 @@ export default function StudentSecurityPanel({
         </p>
       )}
 
-      <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         {students.map((s) => {
           const activeDevices = (s.devices ?? []).filter((d) => !d.is_revoked);
           const chosenLesson =
@@ -263,7 +263,7 @@ export default function StudentSecurityPanel({
           return (
             <div
               key={s.id}
-              className="space-y-4 rounded-2xl border border-white/10 bg-[#1e2235] p-4"
+              className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#090A0F]/80 p-4"
             >
               {/* Student Header */}
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-3">

@@ -1,8 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { requireTeacher } from "@/lib/auth/dal";
-import AuthBackground from "@/app/components/AuthBackground";
-import AdminHeader from "@/app/components/AdminHeader";
+import AdminShell from "@/app/components/AdminShell";
 import QuizzesManager, {
   type AttemptItem,
   type CourseRef,
@@ -13,7 +12,7 @@ import QuizzesManager, {
 
 async function QuizzesContent() {
   await connection();
-  const { supabase, userId, isAdmin } = await requireTeacher({
+  const { supabase, userId, isAdmin, profile } = await requireTeacher({
     redirectOnFail: true,
   });
 
@@ -133,7 +132,13 @@ async function QuizzesContent() {
         .from("profiles")
         .select("id, full_name, student_code")
         .in("id", studentIds)
-    : { data: [] as { id: string; full_name: string | null; student_code: string | null }[] };
+    : {
+        data: [] as {
+          id: string;
+          full_name: string | null;
+          student_code: string | null;
+        }[],
+      };
 
   const studentMap = new Map(
     (studentProfiles ?? []).map((p) => [
@@ -166,35 +171,39 @@ async function QuizzesContent() {
   });
 
   return (
-    <QuizzesManager
-      quizzes={quizzes}
-      questions={questions}
-      attempts={attempts}
-      courses={courses}
-      lessons={lessons}
-    />
+    <AdminShell
+      activeRoute="/quizzes"
+      isAdmin={isAdmin}
+      staffName={profile.full_name || "عضو هيئة التدريس"}
+      pageTitle="الامتحانات وبنك الأسئلة وتصحيح المقالي"
+      pageSubtitle="إنشاء الامتحانات، استيراد الأسئلة، معاينة KaTeX و mhchem، وتصدير النتائج"
+    >
+      <QuizzesManager
+        quizzes={quizzes}
+        questions={questions}
+        attempts={attempts}
+        courses={courses}
+        lessons={lessons}
+      />
+    </AdminShell>
   );
 }
 
 function QuizzesSkeleton() {
   return (
-    <div className="mt-8 space-y-6">
-      <div className="h-44 animate-pulse rounded-3xl bg-white/10" />
-      <div className="h-64 animate-pulse rounded-3xl bg-white/10" />
+    <div className="min-h-screen bg-[#090A0F] p-8">
+      <div className="mx-auto max-w-[1600px] space-y-6">
+        <div className="h-44 animate-pulse rounded-2xl border border-white/[0.08] bg-[#11131C]" />
+        <div className="h-64 animate-pulse rounded-2xl border border-white/[0.08] bg-[#11131C]" />
+      </div>
     </div>
   );
 }
 
 export default function QuizzesPage() {
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#0c0e16] text-white">
-      <AuthBackground />
-      <div className="mx-auto max-w-5xl px-6 py-10">
-        <AdminHeader activePath="/quizzes" />
-        <Suspense fallback={<QuizzesSkeleton />}>
-          <QuizzesContent />
-        </Suspense>
-      </div>
-    </main>
+    <Suspense fallback={<QuizzesSkeleton />}>
+      <QuizzesContent />
+    </Suspense>
   );
 }

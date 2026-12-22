@@ -31,7 +31,7 @@ export default function RootLayout({
       className={`dark ${cairo.variable} ${playfair.variable}`}
       style={{ colorScheme: "dark" }}
     >
-      <body className="bg-[#0c0e16] font-sans text-white antialiased">
+      <body className="bg-[#090A0F] font-sans text-white antialiased selection:bg-[#F43F5E]/30 selection:text-white">
         <Suspense fallback={null}>
           <NavigationProgress />
         </Suspense>

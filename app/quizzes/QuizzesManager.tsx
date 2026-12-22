@@ -489,7 +489,7 @@ export default function QuizzesManager({
   }
 
   return (
-    <div className="mt-8 space-y-8 text-white">
+    <div className="space-y-6 text-white">
       {msg && (
         <div
           className={`rounded-2xl px-4 py-3 text-xs font-bold ${
@@ -503,7 +503,7 @@ export default function QuizzesManager({
       )}
 
       {/* Create / Edit Quiz Form */}
-      <section className="rounded-3xl border border-white/10 bg-[#161926]/95 p-6 shadow-lg">
+      <section className="rounded-2xl border border-white/[0.08] bg-[#11131C]/90 p-6 backdrop-blur-xl">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xl font-bold">
             {editingQuizId ? "تعديل الامتحان" : "إنشاء امتحان / اختبار جديد"}
@@ -704,7 +704,7 @@ export default function QuizzesManager({
       </section>
 
       {/* Quizzes Selector List */}
-      <section className="rounded-3xl border border-white/10 bg-[#161926]/95 p-6 shadow-lg">
+      <section className="rounded-2xl border border-white/[0.08] bg-[#11131C]/90 p-6 backdrop-blur-xl">
         <h2 className="text-lg font-bold">
           الامتحانات المسجّلة ({quizzes.length})
         </h2>

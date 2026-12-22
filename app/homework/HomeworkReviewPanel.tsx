@@ -141,8 +141,8 @@ export default function HomeworkReviewPanel({
   }
 
   return (
-    <div className="mt-8 space-y-6 text-white">
-      <section className="rounded-3xl border border-white/10 bg-[#161926]/95 p-6 shadow-lg">
+    <div className="space-y-6 text-white">
+      <section className="rounded-2xl border border-white/[0.08] bg-[#11131C]/90 p-6 backdrop-blur-xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-bold">مراجعة واجبات الطلاب</h1>
