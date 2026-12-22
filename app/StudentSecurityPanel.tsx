@@ -449,71 +449,75 @@ export default function StudentSecurityPanel({
               </div>
 
               {/* Security Limit & Ban Controls */}
-              <div className="grid gap-2 rounded-xl border border-white/10 bg-[#141826] p-3 md:grid-cols-[120px_1fr_auto_auto]">
-                <div>
-                  <label className="mb-1 block text-[11px] text-gray-400">
-                    سقف الأجهزة (1-5)
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={5}
-                    value={maxDevicesByStudent[s.id] ?? s.max_devices ?? 2}
-                    onChange={(e) =>
-                      setMaxDevicesByStudent((prev) => ({
-                        ...prev,
-                        [s.id]: Number(e.target.value),
-                      }))
-                    }
-                    className={input}
-                  />
+              <div className="space-y-3 rounded-xl border border-white/[0.08] bg-[#11131C]/80 p-3.5">
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-[11px] text-slate-400">
+                      سقف الأجهزة (1-5)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={5}
+                      value={maxDevicesByStudent[s.id] ?? s.max_devices ?? 2}
+                      onChange={(e) =>
+                        setMaxDevicesByStudent((prev) => ({
+                          ...prev,
+                          [s.id]: Number(e.target.value),
+                        }))
+                      }
+                      className={input}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] text-slate-400">
+                      سبب الحظر (في حالة الحظر)
+                    </label>
+                    <input
+                      type="text"
+                      value={banReasonByStudent[s.id] ?? ""}
+                      onChange={(e) =>
+                        setBanReasonByStudent((prev) => ({
+                          ...prev,
+                          [s.id]: e.target.value,
+                        }))
+                      }
+                      placeholder="اختياري — مثلاً: مشاركة الحساب"
+                      className={input}
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="mb-1 block text-[11px] text-gray-400">
-                    سبب الحظر (في حالة الحظر)
-                  </label>
-                  <input
-                    type="text"
-                    value={banReasonByStudent[s.id] ?? ""}
-                    onChange={(e) =>
-                      setBanReasonByStudent((prev) => ({
-                        ...prev,
-                        [s.id]: e.target.value,
-                      }))
-                    }
-                    placeholder="اختياري — مثلاً: مشاركة الحساب"
-                    className={input}
-                  />
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => handleUpdateSecurity(s, s.is_banned)}
+                    className="rounded-xl bg-[#F43F5E]/20 px-4 py-2 text-xs font-bold text-[#F43F5E] transition hover:bg-[#F43F5E]/30"
+                  >
+                    حفظ السقف
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => handleUpdateSecurity(s, !s.is_banned)}
+                    className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
+                      s.is_banned
+                        ? "bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30"
+                        : "bg-rose-500/20 text-rose-300 hover:bg-rose-500/30"
+                    }`}
+                  >
+                    {s.is_banned ? "فك الحظر" : "حظر الحساب"}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  disabled={isPending}
-                  onClick={() => handleUpdateSecurity(s, s.is_banned)}
-                  className="self-end rounded-full bg-brand/20 px-4 py-2 text-xs font-bold text-brand hover:bg-brand/30"
-                >
-                  حفظ السقف
-                </button>
-                <button
-                  type="button"
-                  disabled={isPending}
-                  onClick={() => handleUpdateSecurity(s, !s.is_banned)}
-                  className={`self-end rounded-full px-4 py-2 text-xs font-bold ${
-                    s.is_banned
-                      ? "bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30"
-                      : "bg-rose-500/20 text-rose-300 hover:bg-rose-500/30"
-                  }`}
-                >
-                  {s.is_banned ? "فك الحظر" : "حظر الحساب"}
-                </button>
               </div>
 
               {/* Lesson Extension & Exceptional Override */}
               {lessons.length > 0 && (
-                <div className="space-y-3 rounded-xl border border-white/10 bg-[#141826] p-3">
-                  <p className="text-xs font-bold text-gray-200">
+                <div className="space-y-3 rounded-xl border border-white/[0.08] bg-[#11131C]/80 p-3.5">
+                  <p className="text-xs font-bold text-slate-200">
                     تمديد مشاهدات/صلاحية أو فتح استثنائي لمحاضرة
                   </p>
-                  <div className="grid gap-2 md:grid-cols-4">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <select
                       value={chosenLesson}
                       onChange={(e) =>
@@ -522,7 +526,7 @@ export default function StudentSecurityPanel({
                           [s.id]: e.target.value,
                         }))
                       }
-                      className={`${input} md:col-span-2`}
+                      className={`${input} sm:col-span-2`}
                     >
                       {lessons.map((l) => (
                         <option key={l.id} value={l.id}>

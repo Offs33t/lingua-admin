@@ -220,7 +220,7 @@ export default function AdminShell({
             </div>
           ) : (
             <div className="flex justify-center">
-              <LogoutButton />
+              <LogoutButton compact />
             </div>
           )}
         </div>

@@ -52,10 +52,10 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#0c0e16] px-6 py-12 text-white">
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#090A0F] px-6 py-12 text-white">
       <AuthBackground />
 
-      <div className="relative z-10 w-full max-w-md rounded-3xl border border-white/10 bg-[#161926]/95 p-8 shadow-2xl">
+      <div className="relative z-10 w-full max-w-md rounded-3xl border border-white/[0.08] bg-[#11131C]/90 p-8 shadow-2xl backdrop-blur-xl">
         <div className="text-center">
           <span className="font-display text-3xl font-semibold text-brand">
             Lingua
@@ -81,7 +81,7 @@ export default function AdminLoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="teacher@example.com"
-              className="w-full rounded-xl border border-white/10 bg-[#121520] px-4 py-3 text-sm text-white placeholder:text-gray-500 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/30"
+              className="w-full rounded-xl border border-white/[0.08] bg-[#090A0F] px-4 py-3 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-[#F43F5E] focus:ring-2 focus:ring-[#F43F5E]/25"
             />
           </div>
 
@@ -96,7 +96,7 @@ export default function AdminLoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full rounded-xl border border-white/10 bg-[#121520] px-4 py-3 text-sm text-white placeholder:text-gray-500 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/30"
+              className="w-full rounded-xl border border-white/[0.08] bg-[#090A0F] px-4 py-3 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-[#F43F5E] focus:ring-2 focus:ring-[#F43F5E]/25"
             />
           </div>
 

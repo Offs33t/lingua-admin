@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import AdminShell, { type DashboardSection } from "./components/AdminShell";
 import SlideOverDrawer from "./components/SlideOverDrawer";
+import SubmitButton from "./components/SubmitButton";
 import EditToggle, { type QuizOption } from "./EditToggle";
 import MediaUploadField from "./MediaUploadField";
 import BunnyUploadField from "./BunnyUploadField";
@@ -537,9 +538,11 @@ export default function AdminCommandCenter({
                       >
                         <div className="flex items-start gap-3">
                           {c.cover_url && (
+                            /* eslint-disable-next-line @next/next/no-img-element */
                             <img
                               src={c.cover_url}
                               alt={c.title}
+                              loading="lazy"
                               className="h-14 w-20 shrink-0 rounded-xl border border-white/[0.08] object-cover"
                             />
                           )}
@@ -944,9 +947,11 @@ export default function AdminCommandCenter({
                 className={input}
               />
             </div>
-            <button className="w-full rounded-xl bg-[#F43F5E] py-2.5 text-xs font-bold text-white transition hover:bg-[#E11D48]">
-              حفظ السنة الدراسية
-            </button>
+            <SubmitButton
+              idleLabel="حفظ السنة الدراسية"
+              pendingLabel="جاري الحفظ..."
+              className="w-full rounded-xl bg-[#F43F5E] py-2.5 text-xs font-bold text-white transition hover:bg-[#E11D48] disabled:opacity-60"
+            />
           </form>
         </SlideOverDrawer>
       )}
@@ -1055,9 +1060,11 @@ export default function AdminCommandCenter({
             />
             تفعيل المسار الإلزامي (enforce_sequential_gating)
           </label>
-          <button className="w-full rounded-xl bg-[#F43F5E] py-2.5 text-xs font-bold text-white transition hover:bg-[#E11D48]">
-            إضافة الكورس
-          </button>
+          <SubmitButton
+            idleLabel="إضافة الكورس"
+            pendingLabel="جاري الإضافة..."
+            className="w-full rounded-xl bg-[#F43F5E] py-2.5 text-xs font-bold text-white transition hover:bg-[#E11D48] disabled:opacity-60"
+          />
         </form>
       </SlideOverDrawer>
 
@@ -1268,9 +1275,11 @@ export default function AdminCommandCenter({
               </label>
             </div>
 
-            <button className="w-full rounded-xl bg-[#F43F5E] py-2.5 text-xs font-bold text-white transition hover:bg-[#E11D48]">
-              إضافة المحاضرة
-            </button>
+            <SubmitButton
+              idleLabel="إضافة المحاضرة"
+              pendingLabel="جاري الإضافة..."
+              className="w-full rounded-xl bg-[#F43F5E] py-2.5 text-xs font-bold text-white transition hover:bg-[#E11D48] disabled:opacity-60"
+            />
           </form>
         </SlideOverDrawer>
       )}
