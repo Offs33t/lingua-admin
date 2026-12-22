@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 
 export default function SlideOverDrawer({
   open,
@@ -22,24 +23,29 @@ export default function SlideOverDrawer({
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
     }
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex justify-end bg-black/70 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`flex h-full w-full ${widthClass} flex-col border-s border-white/[0.08] bg-[#11131C] text-white shadow-2xl shadow-black/60`}
+        className={`flex h-dvh max-h-dvh w-full ${widthClass} flex-col border-s border-white/[0.08] bg-[#11131C] text-white shadow-2xl shadow-black/60`}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-white/[0.08] bg-[#090A0F]/80 px-6 py-4">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-white/[0.08] bg-[#090A0F]/80 px-6 py-4">
           <div className="min-w-0">
             <h3 className="truncate text-base font-bold text-white">{title}</h3>
             {subtitle && (
@@ -56,8 +62,11 @@ export default function SlideOverDrawer({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+          {children}
+        </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

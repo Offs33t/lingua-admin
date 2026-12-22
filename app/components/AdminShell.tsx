@@ -64,7 +64,13 @@ export default function AdminShell({
     return (
       <div className="flex h-full flex-col">
         {/* Brand Header */}
-        <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] px-4 py-4">
+        <div
+          className={`flex border-b border-white/[0.08] ${
+            isCompact
+              ? "flex-col items-center gap-3 px-2 py-4"
+              : "items-center justify-between gap-2 px-4 py-4"
+          }`}
+        >
           <Link href="/" className="flex min-w-0 items-center gap-2.5">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F43F5E]/15 font-display text-lg font-bold text-[#F43F5E] ring-1 ring-[#F43F5E]/30">
               L
