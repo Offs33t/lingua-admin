@@ -7,7 +7,7 @@ import { cairoLocalInputToUtcIso } from "@/lib/datetime";
 import { sanitizeHttpUrl } from "@/lib/security";
 import { uuidSchema } from "@/lib/validation";
 
-export const LESSON_ITEM_TYPES = [
+const LESSON_ITEM_TYPES = [
   "video_explanation",
   "video_homework_solution",
   "video_review",

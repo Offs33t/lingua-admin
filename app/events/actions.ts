@@ -7,7 +7,7 @@ import { cairoLocalInputToUtcIso } from "@/lib/datetime";
 import { sanitizeHttpUrl } from "@/lib/security";
 import { uuidSchema } from "@/lib/validation";
 
-export const EVENT_TYPES = [
+const EVENT_TYPES = [
   "live_revision",
   "weekly_challenge",
   "contest",
