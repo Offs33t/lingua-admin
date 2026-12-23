@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import AuthBackground from "../components/AuthBackground";
+import LinguaBrandMotion from "@/components/LinguaBrandMotion";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -57,10 +58,10 @@ export default function AdminLoginPage() {
 
       <div className="relative z-10 w-full max-w-md rounded-3xl border border-white/[0.08] bg-[#11131C]/90 p-8 shadow-2xl backdrop-blur-xl">
         <div className="text-center">
-          <span className="font-display text-3xl font-semibold text-brand">
-            Lingua
-          </span>
-          <p className="mt-1 inline-block rounded-full bg-brand/15 px-3 py-0.5 text-xs font-semibold text-brand">
+          <div className="flex justify-center">
+            <LinguaBrandMotion variant="full" />
+          </div>
+          <p className="mt-1 inline-block rounded-full bg-[#F43F5E]/15 px-3 py-0.5 text-xs font-semibold text-[#F43F5E]">
             لوحة الإدارة والمدرسين
           </p>
           <h1 className="mt-4 text-xl font-bold">تسجيل الدخول</h1>

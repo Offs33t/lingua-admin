@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Cairo, Playfair_Display } from "next/font/google";
 import NavigationProgress from "./components/NavigationProgress";
+import BrandRouteLoader from "@/components/BrandRouteLoader";
 import "./globals.css";
 
 const cairo = Cairo({
@@ -34,6 +35,7 @@ export default function RootLayout({
       <body className="bg-[#090A0F] font-sans text-white antialiased selection:bg-[#F43F5E]/30 selection:text-white">
         <Suspense fallback={null}>
           <NavigationProgress />
+          <BrandRouteLoader />
         </Suspense>
         {children}
       </body>

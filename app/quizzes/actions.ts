@@ -418,3 +418,158 @@ export async function gradeEssayAttemptAction(input: {
     return { ok: false, error: "حدث خطأ غير متوقع." };
   }
 }
+
+export async function duplicateQuizAction(
+  quizId: string
+): Promise<{ ok: boolean; id?: string; error?: string }> {
+  try {
+    const { supabase } = await requireTeacher();
+    const parsed = uuidSchema.safeParse(quizId);
+    if (!parsed.success) return { ok: false, error: "معرّف الامتحان غير صالح." };
+
+    const { data: orig, error: fetchErr } = await supabase
+      .from("lesson_quizzes")
+      .select("*")
+      .eq("id", parsed.data)
+      .single();
+    if (fetchErr || !orig) return { ok: false, error: "الامتحان غير موجود." };
+
+    const { data: created, error: insertErr } = await supabase
+      .from("lesson_quizzes")
+      .insert({
+        title: `${orig.title} (نسخة)`,
+        description: orig.description,
+        quiz_type: orig.quiz_type,
+        course_id: orig.course_id,
+        lesson_id: orig.lesson_id,
+        time_limit_minutes: orig.time_limit_minutes,
+        pass_score: orig.pass_score,
+        max_attempts: orig.max_attempts,
+        randomize_questions: orig.randomize_questions,
+        shuffle_options: orig.shuffle_options,
+        show_answers_mode: orig.show_answers_mode,
+        is_published: false,
+        starts_at: orig.starts_at,
+        ends_at: orig.ends_at,
+      })
+      .select("id")
+      .single();
+
+    if (insertErr || !created) {
+      return { ok: false, error: insertErr?.message ?? "تعذر تكرار الامتحان." };
+    }
+
+    const { data: qs } = await supabase
+      .from("quiz_questions")
+      .select("*")
+      .eq("quiz_id", parsed.data)
+      .order("sort_order");
+
+    if (qs && qs.length > 0) {
+      await supabase.from("quiz_questions").insert(
+        qs.map((q) => ({
+          quiz_id: created.id,
+          question_type: q.question_type,
+          question_text: q.question_text,
+          options: q.options,
+          correct_index: q.correct_index,
+          points: q.points,
+          explanation: q.explanation,
+          question_image_url: q.question_image_url,
+          explanation_audio_url: q.explanation_audio_url,
+          sort_order: q.sort_order,
+        }))
+      );
+    }
+
+    revalidatePath("/quizzes");
+    return { ok: true, id: created.id as string };
+  } catch (err) {
+    console.error("duplicateQuizAction error:", err);
+    return { ok: false, error: "حدث خطأ غير متوقع." };
+  }
+}
+
+export async function duplicateQuestionAction(
+  questionId: string
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const { supabase } = await requireTeacher();
+    const parsed = uuidSchema.safeParse(questionId);
+    if (!parsed.success) return { ok: false, error: "معرّف السؤال غير صالح." };
+
+    const { data: orig, error: fetchErr } = await supabase
+      .from("quiz_questions")
+      .select("*")
+      .eq("id", parsed.data)
+      .single();
+    if (fetchErr || !orig) return { ok: false, error: "السؤال غير موجود." };
+
+    const { error } = await supabase.from("quiz_questions").insert({
+      quiz_id: orig.quiz_id,
+      question_type: orig.question_type,
+      question_text: `${orig.question_text} (نسخة)`,
+      options: orig.options,
+      correct_index: orig.correct_index,
+      points: orig.points,
+      explanation: orig.explanation,
+      question_image_url: orig.question_image_url,
+      explanation_audio_url: orig.explanation_audio_url,
+      sort_order: Number(orig.sort_order ?? 0) + 1,
+    });
+
+    if (error) return { ok: false, error: error.message };
+    revalidatePath("/quizzes");
+    return { ok: true };
+  } catch (err) {
+    console.error("duplicateQuestionAction error:", err);
+    return { ok: false, error: "حدث خطأ غير متوقع." };
+  }
+}
+
+export async function moveQuestionAction(
+  questionId: string,
+  dir: "up" | "down"
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const { supabase } = await requireTeacher();
+    const parsed = uuidSchema.safeParse(questionId);
+    if (!parsed.success) return { ok: false, error: "معرّف غير صالح." };
+
+    const { data: item } = await supabase
+      .from("quiz_questions")
+      .select("id, quiz_id")
+      .eq("id", parsed.data)
+      .single();
+    if (!item) return { ok: false, error: "السؤال غير موجود." };
+
+    const { data: siblings } = await supabase
+      .from("quiz_questions")
+      .select("id")
+      .eq("quiz_id", item.quiz_id)
+      .order("sort_order")
+      .order("created_at");
+    if (!siblings) return { ok: false, error: "تعذر الترتيب." };
+
+    const ids = siblings.map((s) => s.id as string);
+    const i = ids.indexOf(parsed.data);
+    const j = dir === "up" ? i - 1 : i + 1;
+    if (i < 0 || j < 0 || j >= ids.length) return { ok: true };
+
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    await Promise.all(
+      ids.map((sid, idx) =>
+        supabase
+          .from("quiz_questions")
+          .update({ sort_order: idx })
+          .eq("id", sid)
+      )
+    );
+
+    revalidatePath("/quizzes");
+    return { ok: true };
+  } catch (err) {
+    console.error("moveQuestionAction error:", err);
+    return { ok: false, error: "حدث خطأ غير متوقع." };
+  }
+}

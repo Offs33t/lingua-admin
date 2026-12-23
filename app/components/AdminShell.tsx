@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { MessageSquare } from "lucide-react";
+import { MessageSquare, Trophy } from "lucide-react";
 import LogoutButton from "@/app/LogoutButton";
 
 export type DashboardSection =
@@ -31,6 +31,7 @@ const ROUTE_ITEMS = [
   { href: "/quizzes", label: "الامتحانات وبنك الأسئلة", icon: "✎" },
   { href: "/homework", label: "مراجعة الواجبات", icon: "☑" },
   { href: "/community", label: "المنتدى", icon: "community" },
+  { href: "/events", label: "الفعاليات والتحديات", icon: "events" },
 ] as const;
 
 export default function AdminShell({
@@ -44,7 +45,7 @@ export default function AdminShell({
   headerActions,
   children,
 }: {
-  activeRoute: "/" | "/quizzes" | "/homework" | "/community";
+  activeRoute: "/" | "/quizzes" | "/homework" | "/community" | "/events";
   activeSection?: DashboardSection;
   onSelectSection?: (section: DashboardSection) => void;
   isAdmin: boolean;
@@ -140,6 +141,8 @@ export default function AdminShell({
                   <span className="flex items-center justify-center text-base leading-none">
                   {item.icon === "community" ? (
                     <MessageSquare className="h-4 w-4" />
+                  ) : item.icon === "events" ? (
+                    <Trophy className="h-4 w-4" />
                   ) : (
                     item.icon
                   )}
@@ -160,6 +163,8 @@ export default function AdminShell({
                 <span className="flex items-center justify-center text-base leading-none">
                   {item.icon === "community" ? (
                     <MessageSquare className="h-4 w-4" />
+                  ) : item.icon === "events" ? (
+                    <Trophy className="h-4 w-4" />
                   ) : (
                     item.icon
                   )}
@@ -194,6 +199,8 @@ export default function AdminShell({
                 <span className="flex items-center justify-center text-base leading-none">
                   {item.icon === "community" ? (
                     <MessageSquare className="h-4 w-4" />
+                  ) : item.icon === "events" ? (
+                    <Trophy className="h-4 w-4" />
                   ) : (
                     item.icon
                   )}

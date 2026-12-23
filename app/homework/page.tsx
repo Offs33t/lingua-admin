@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { requireTeacher } from "@/lib/auth/dal";
 import AdminShell from "@/app/components/AdminShell";
+import LinguaBrandMotion from "@/components/LinguaBrandMotion";
 import HomeworkReviewPanel, {
   type HomeworkSubmissionItem,
 } from "./HomeworkReviewPanel";
@@ -12,16 +13,24 @@ async function HomeworkContent() {
     redirectOnFail: true,
   });
 
-  const [{ data: courses }, { data: lessons }, { data: subRows }] =
-    await Promise.all([
-      supabase.from("courses").select("id, title, instructor_id"),
-      supabase.from("lessons").select("id, course_id, title"),
-      supabase
-        .from("homework_submissions")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(200),
-    ]);
+  const [
+    { data: courses },
+    { data: lessons },
+    { data: hwItems },
+    { data: subRows },
+  ] = await Promise.all([
+    supabase.from("courses").select("id, title, instructor_id"),
+    supabase.from("lessons").select("id, course_id, title, homework_title"),
+    supabase
+      .from("lesson_items")
+      .select("id, lesson_id, title")
+      .eq("item_type", "homework"),
+    supabase
+      .from("homework_submissions")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(200),
+  ]);
 
   const visibleCourses = (courses ?? []).filter(
     (c) => isAdmin || c.instructor_id === userId
@@ -38,9 +47,15 @@ async function HomeworkContent() {
       l.id as string,
       {
         title: l.title as string,
+        course_id: l.course_id as string,
         course_title: courseMap.get(l.course_id as string) ?? "كورس",
+        homework_title: (l.homework_title as string | null) ?? null,
       },
     ])
+  );
+
+  const hwItemMap = new Map(
+    (hwItems ?? []).map((it) => [it.id as string, it.title as string])
   );
 
   const visibleSubs = (subRows ?? []).filter((s) =>
@@ -82,9 +97,18 @@ async function HomeworkContent() {
         ? rawStatus
         : "submitted";
 
+    const lessonItemId = (s.lesson_item_id as string | null) ?? null;
+    const homeworkTitle =
+      (lessonItemId ? hwItemMap.get(lessonItemId) : null) ??
+      l?.homework_title ??
+      "واجب الحصة";
+
     return {
       id: s.id as string,
+      course_id: l?.course_id ?? "",
       lesson_id: s.lesson_id as string,
+      lesson_item_id: lessonItemId,
+      homework_title: homeworkTitle,
       lesson_title: l?.title ?? "محاضرة",
       course_title: l?.course_title ?? "كورس",
       student_name: st?.full_name ?? "طالب",
@@ -106,7 +130,7 @@ async function HomeworkContent() {
       isAdmin={isAdmin}
       staffName={profile.full_name || "عضو هيئة التدريس"}
       pageTitle="مراجعة واجبات الطلاب"
-      pageSubtitle="فتح ملفات الحلول عبر روابط مؤقتة آمنة (300s) واعتماد الدرجات والملاحظات"
+      pageSubtitle="فتح ملفات الحلول عبر روابط مؤقتة آمنة (300s) واعتماد الدرجات والملاحظات مع دعم تعدد الواجبات"
     >
       <HomeworkReviewPanel submissions={submissions} />
     </AdminShell>
@@ -115,11 +139,8 @@ async function HomeworkContent() {
 
 function HomeworkSkeleton() {
   return (
-    <div className="min-h-screen bg-[#090A0F] p-8">
-      <div className="mx-auto max-w-[1600px] space-y-4">
-        <div className="h-32 animate-pulse rounded-2xl border border-white/[0.08] bg-[#11131C]" />
-        <div className="h-48 animate-pulse rounded-2xl border border-white/[0.08] bg-[#11131C]" />
-      </div>
+    <div className="flex min-h-screen items-center justify-center bg-[#090A0F] p-8">
+      <LinguaBrandMotion variant="loader" label="جاري تحميل تسليمات الواجبات..." />
     </div>
   );
 }

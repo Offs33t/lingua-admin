@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { createPortal } from "react-dom";
+import ConfirmDialog from "./components/ConfirmDialog";
 import {
   getStudentWhatsappReportAction,
   grantLessonExtensionAction,
@@ -102,6 +103,7 @@ export default function StudentSecurityPanel({
     message: string;
   } | null>(null);
   const [copiedReport, setCopiedReport] = useState(false);
+  const [resetTarget, setResetTarget] = useState<SearchedStudent | null>(null);
 
   function handleOpenWhatsappReport(student: SearchedStudent) {
     setFeedback(null);
@@ -175,9 +177,13 @@ export default function StudentSecurityPanel({
   }
 
   function handleResetDevices(student: SearchedStudent) {
-    if (!window.confirm(`هل تريد تصفير كل أجهزة "${student.full_name}"؟`)) {
-      return;
-    }
+    setResetTarget(student);
+  }
+
+  function confirmResetDevices() {
+    if (!resetTarget) return;
+    const student = resetTarget;
+    setResetTarget(null);
     setFeedback(null);
     startTransition(async () => {
       const res = await resetStudentDevicesAction(student.id);
@@ -730,6 +736,16 @@ export default function StudentSecurityPanel({
           </div>,
           document.body
         )}
+
+      <ConfirmDialog
+        open={Boolean(resetTarget)}
+        title="تصفير أجهزة الطالب"
+        message={`هل تريد تصفير جميع الأجهزة المسجّلة للطالب "${resetTarget?.full_name ?? ""}"؟`}
+        confirmLabel="تصفير الأجهزة"
+        loading={isPending}
+        onCancel={() => setResetTarget(null)}
+        onConfirm={confirmResetDevices}
+      />
     </section>
   );
 }

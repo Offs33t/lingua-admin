@@ -105,3 +105,50 @@ export async function reviewHomeworkAction(input: {
     return { ok: false, error: "حدث خطأ غير متوقع." };
   }
 }
+
+export async function reopenHomeworkSubmissionAction(
+  submissionId: string
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const { supabase } = await requireTeacher();
+    const parsed = uuidSchema.safeParse(submissionId);
+    if (!parsed.success) return { ok: false, error: "معرّف التسليم غير صالح." };
+
+    const { error } = await supabase
+      .from("homework_submissions")
+      .update({
+        status: "submitted",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", parsed.data);
+
+    if (error) return { ok: false, error: error.message };
+    revalidatePath("/homework");
+    return { ok: true };
+  } catch (err) {
+    console.error("reopenHomeworkSubmissionAction error:", err);
+    return { ok: false, error: "تعذر إعادة فتح التسليم." };
+  }
+}
+
+export async function deleteHomeworkSubmissionAction(
+  submissionId: string
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const { supabase } = await requireTeacher();
+    const parsed = uuidSchema.safeParse(submissionId);
+    if (!parsed.success) return { ok: false, error: "معرّف التسليم غير صالح." };
+
+    const { error } = await supabase
+      .from("homework_submissions")
+      .delete()
+      .eq("id", parsed.data);
+
+    if (error) return { ok: false, error: error.message };
+    revalidatePath("/homework");
+    return { ok: true };
+  } catch (err) {
+    console.error("deleteHomeworkSubmissionAction error:", err);
+    return { ok: false, error: "تعذر حذف التسليم." };
+  }
+}

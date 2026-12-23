@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { requireTeacher } from "@/lib/auth/dal";
 import AdminShell from "@/app/components/AdminShell";
+import LinguaBrandMotion from "@/components/LinguaBrandMotion";
 import CommunityModerationClient, {
   type ForumPostItem,
   type ForumReplyItem,
@@ -136,11 +137,8 @@ async function CommunityContent() {
 
 function CommunitySkeleton() {
   return (
-    <div className="min-h-screen bg-[#090A0F] p-8">
-      <div className="mx-auto max-w-[1600px] space-y-5">
-        <div className="h-16 animate-pulse rounded-2xl border border-white/[0.08] bg-[#11131C]" />
-        <div className="h-96 animate-pulse rounded-2xl border border-white/[0.08] bg-[#11131C]" />
-      </div>
+    <div className="flex min-h-screen items-center justify-center bg-[#090A0F] p-8">
+      <LinguaBrandMotion variant="loader" label="جاري تحميل منتدى الطلاب..." />
     </div>
   );
 }

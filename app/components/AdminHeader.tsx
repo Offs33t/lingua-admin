@@ -1,18 +1,19 @@
 import Link from "next/link";
-import { MessageSquare } from "lucide-react";
+import { MessageSquare, Trophy } from "lucide-react";
 import LogoutButton from "@/app/LogoutButton";
 
 const NAV_ITEMS = [
-  { href: "/", label: "لوحة التحكم", isCommunity: false },
-  { href: "/quizzes", label: "الامتحانات وبنك الأسئلة", isCommunity: false },
-  { href: "/homework", label: "مراجعة الواجبات", isCommunity: false },
-  { href: "/community", label: "المنتدى", isCommunity: true },
+  { href: "/", label: "لوحة التحكم", icon: "none" },
+  { href: "/quizzes", label: "الامتحانات وبنك الأسئلة", icon: "none" },
+  { href: "/homework", label: "مراجعة الواجبات", icon: "none" },
+  { href: "/community", label: "المنتدى", icon: "community" },
+  { href: "/events", label: "الفعاليات والتحديات", icon: "events" },
 ] as const;
 
 export default function AdminHeader({
   activePath,
 }: {
-  activePath: "/" | "/quizzes" | "/homework" | "/community";
+  activePath: "/" | "/quizzes" | "/homework" | "/community" | "/events";
 }) {
   return (
     <header className="flex flex-wrap items-center justify-between gap-3">
@@ -39,7 +40,10 @@ export default function AdminHeader({
                     : "text-slate-300 hover:bg-white/10 hover:text-white"
                 }`}
               >
-                {item.isCommunity && <MessageSquare className="h-3.5 w-3.5" />}
+                {item.icon === "community" && (
+                  <MessageSquare className="h-3.5 w-3.5" />
+                )}
+                {item.icon === "events" && <Trophy className="h-3.5 w-3.5" />}
                 <span>{item.label}</span>
               </Link>
             );

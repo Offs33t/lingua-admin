@@ -13,6 +13,7 @@ import type { TeacherPayoutItem } from "./TeacherEarningsPanel";
 import type { PendingPayout, StaffMember } from "./AdminTeachersPanel";
 import PaymentRequests from "./PaymentRequests";
 import SubscriptionsPanel from "./SubscriptionsPanel";
+import LinguaBrandMotion from "@/components/LinguaBrandMotion";
 
 async function TeacherContent() {
   await connection();
@@ -302,18 +303,8 @@ async function TeacherContent() {
 
 function CommandCenterSkeleton() {
   return (
-    <div className="min-h-screen bg-[#090A0F] p-8">
-      <div className="mx-auto max-w-[1600px] space-y-6">
-        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="h-24 animate-pulse rounded-2xl border border-white/[0.08] bg-[#11131C]"
-            />
-          ))}
-        </div>
-        <div className="h-96 animate-pulse rounded-2xl border border-white/[0.08] bg-[#11131C]" />
-      </div>
+    <div className="flex min-h-screen items-center justify-center bg-[#090A0F] p-8">
+      <LinguaBrandMotion variant="loader" label="جاري تحميل مركز القيادة..." />
     </div>
   );
 }

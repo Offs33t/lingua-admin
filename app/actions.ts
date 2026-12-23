@@ -814,3 +814,255 @@ export async function processPayoutAction(form: FormData) {
     console.error("processPayoutAction error:", err);
   }
 }
+
+export async function duplicateCourseAction(
+  courseId: string
+): Promise<{ ok: boolean; newCourseId?: string; error?: string }> {
+  try {
+    const { supabase, userId, isAdmin } = await requireTeacher();
+    if (!isValidUuid(courseId)) return { ok: false, error: "معرّف غير صالح." };
+
+    const { data: orig, error: fetchErr } = await supabase
+      .from("courses")
+      .select("*")
+      .eq("id", courseId)
+      .single();
+
+    if (fetchErr || !orig) return { ok: false, error: "الكورس غير موجود." };
+    if (!isAdmin && orig.instructor_id && orig.instructor_id !== userId) {
+      return { ok: false, error: "غير مصرّح لك بنسخ هذا الكورس." };
+    }
+
+    const { data: createdCourse, error: insertCourseErr } = await supabase
+      .from("courses")
+      .insert({
+        grade_id: orig.grade_id,
+        title: `${orig.title} (نسخة)`,
+        description: orig.description,
+        subject: orig.subject,
+        teacher_name: orig.teacher_name,
+        price: orig.price,
+        cover_url: orig.cover_url,
+        instructor_id: orig.instructor_id ?? userId,
+        enforce_sequential_gating: orig.enforce_sequential_gating,
+        is_published: false,
+        sort_order: Number(orig.sort_order ?? 0) + 1,
+      })
+      .select("id")
+      .single();
+
+    if (insertCourseErr || !createdCourse) {
+      return {
+        ok: false,
+        error: insertCourseErr?.message ?? "تعذر نسخ الكورس.",
+      };
+    }
+
+    const { data: origLessons } = await supabase
+      .from("lessons")
+      .select("*")
+      .eq("course_id", courseId)
+      .order("sort_order")
+      .order("created_at");
+
+    for (const l of origLessons ?? []) {
+      const { data: newLesson } = await supabase
+        .from("lessons")
+        .insert({
+          course_id: createdCourse.id,
+          title: l.title,
+          description: l.description,
+          unit_title: l.unit_title,
+          sort_order: l.sort_order,
+          is_free: l.is_free,
+          is_free_preview: l.is_free_preview,
+          video_url: l.video_url,
+          video_provider: l.video_provider,
+          bunny_video_id: l.bunny_video_id,
+          duration_seconds: l.duration_seconds,
+          max_views: l.max_views,
+          validity_days: l.validity_days,
+          min_watch_percent_to_unlock_next: l.min_watch_percent_to_unlock_next,
+          require_homework_submission: l.require_homework_submission,
+          require_previous_completion: l.require_previous_completion,
+          homework_title: l.homework_title,
+          homework_url: l.homework_url,
+          is_published: false,
+        })
+        .select("id")
+        .single();
+
+      if (newLesson) {
+        const { data: origItems } = await supabase
+          .from("lesson_items")
+          .select("*")
+          .eq("lesson_id", l.id)
+          .order("sort_order");
+
+        if (origItems && origItems.length > 0) {
+          await supabase.from("lesson_items").insert(
+            origItems.map((it) => ({
+              lesson_id: newLesson.id,
+              item_type: it.item_type,
+              title: it.title,
+              description: it.description,
+              sort_order: it.sort_order,
+              is_visible: it.is_visible,
+              is_free_preview: it.is_free_preview,
+              is_required: it.is_required,
+              video_url: it.video_url,
+              bunny_video_id: it.bunny_video_id,
+              duration_minutes: it.duration_minutes,
+              file_url: it.file_url,
+              quiz_id: it.quiz_id,
+              max_score: it.max_score,
+              due_at: it.due_at,
+              content_markdown: it.content_markdown,
+            }))
+          );
+        }
+      }
+    }
+
+    revalidatePath("/");
+    return { ok: true, newCourseId: createdCourse.id as string };
+  } catch (err) {
+    console.error("duplicateCourseAction error:", err);
+    return { ok: false, error: "حدث خطأ غير متوقع أثناء نسخ الكورس." };
+  }
+}
+
+export async function duplicateLessonAction(
+  lessonId: string
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const { supabase } = await requireTeacher();
+    if (!isValidUuid(lessonId)) return { ok: false, error: "معرّف غير صالح." };
+
+    const { data: orig, error: fetchErr } = await supabase
+      .from("lessons")
+      .select("*")
+      .eq("id", lessonId)
+      .single();
+
+    if (fetchErr || !orig) return { ok: false, error: "الحصة غير موجودة." };
+
+    const { data: createdLesson, error: insertErr } = await supabase
+      .from("lessons")
+      .insert({
+        course_id: orig.course_id,
+        title: `${orig.title} (نسخة)`,
+        description: orig.description,
+        unit_title: orig.unit_title,
+        sort_order: Number(orig.sort_order ?? 0) + 1,
+        is_free: orig.is_free,
+        is_free_preview: orig.is_free_preview,
+        video_url: orig.video_url,
+        video_provider: orig.video_provider,
+        bunny_video_id: orig.bunny_video_id,
+        duration_seconds: orig.duration_seconds,
+        max_views: orig.max_views,
+        validity_days: orig.validity_days,
+        min_watch_percent_to_unlock_next: orig.min_watch_percent_to_unlock_next,
+        required_quiz_id: orig.required_quiz_id,
+        require_homework_submission: orig.require_homework_submission,
+        require_previous_completion: orig.require_previous_completion,
+        homework_title: orig.homework_title,
+        homework_url: orig.homework_url,
+        is_published: false,
+      })
+      .select("id")
+      .single();
+
+    if (insertErr || !createdLesson) {
+      return { ok: false, error: insertErr?.message ?? "تعذر تكرار الحصة." };
+    }
+
+    const { data: origItems } = await supabase
+      .from("lesson_items")
+      .select("*")
+      .eq("lesson_id", lessonId)
+      .order("sort_order");
+
+    if (origItems && origItems.length > 0) {
+      await supabase.from("lesson_items").insert(
+        origItems.map((it) => ({
+          lesson_id: createdLesson.id,
+          item_type: it.item_type,
+          title: it.title,
+          description: it.description,
+          sort_order: it.sort_order,
+          is_visible: it.is_visible,
+          is_free_preview: it.is_free_preview,
+          is_required: it.is_required,
+          video_url: it.video_url,
+          bunny_video_id: it.bunny_video_id,
+          duration_minutes: it.duration_minutes,
+          file_url: it.file_url,
+          quiz_id: it.quiz_id,
+          max_score: it.max_score,
+          due_at: it.due_at,
+          content_markdown: it.content_markdown,
+        }))
+      );
+    }
+
+    revalidatePath("/");
+    return { ok: true };
+  } catch (err) {
+    console.error("duplicateLessonAction error:", err);
+    return { ok: false, error: "حدث خطأ غير متوقع أثناء تكرار الحصة." };
+  }
+}
+
+export async function renameUnitAction(input: {
+  course_id: string;
+  old_unit_title: string;
+  new_unit_title: string | null;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const { supabase } = await requireTeacher();
+    if (!isValidUuid(input.course_id)) {
+      return { ok: false, error: "معرّف الكورس غير صالح." };
+    }
+    const nextTitle = input.new_unit_title?.trim() || null;
+
+    const { error } = await supabase
+      .from("lessons")
+      .update({ unit_title: nextTitle })
+      .eq("course_id", input.course_id)
+      .eq("unit_title", input.old_unit_title);
+
+    if (error) return { ok: false, error: error.message };
+    revalidatePath("/");
+    return { ok: true };
+  } catch (err) {
+    console.error("renameUnitAction error:", err);
+    return { ok: false, error: "تعذر تحديث اسم الوحدة." };
+  }
+}
+
+export async function moveLessonToUnitAction(input: {
+  lesson_id: string;
+  unit_title: string | null;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const { supabase } = await requireTeacher();
+    if (!isValidUuid(input.lesson_id)) {
+      return { ok: false, error: "معرّف الحصة غير صالح." };
+    }
+    const nextTitle = input.unit_title?.trim() || null;
+
+    const { error } = await supabase
+      .from("lessons")
+      .update({ unit_title: nextTitle })
+      .eq("id", input.lesson_id);
+
+    if (error) return { ok: false, error: error.message };
+    revalidatePath("/");
+    return { ok: true };
+  } catch (err) {
+    console.error("moveLessonToUnitAction error:", err);
+    return { ok: false, error: "تعذر نقل الحصة للوحدة." };
+  }
+}

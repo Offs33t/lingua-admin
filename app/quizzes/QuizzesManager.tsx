@@ -2,13 +2,18 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { ArrowDown, ArrowUp, Copy } from "lucide-react";
 import MathText from "@/app/components/MathText";
+import ConfirmDialog from "@/app/components/ConfirmDialog";
 import { utcIsoToCairoLocalInput, formatCairoDateTime } from "@/lib/datetime";
 import {
   bulkImportQuestionsAction,
   deleteQuestionAction,
   deleteQuizAction,
+  duplicateQuestionAction,
+  duplicateQuizAction,
   gradeEssayAttemptAction,
+  moveQuestionAction,
   upsertQuestionAction,
   upsertQuizAction,
 } from "./actions";
@@ -177,6 +182,13 @@ export default function QuizzesManager({
     Record<string, Record<string, string>>
   >({});
 
+  // Modal confirm dialog state (replaces window.confirm)
+  const [confirmTarget, setConfirmTarget] = useState<
+    | { kind: "quiz"; id: string; title: string }
+    | { kind: "question"; id: string }
+    | null
+  >(null);
+
   const selectedQuiz = useMemo(
     () => quizzes.find((q) => q.id === selectedQuizId) ?? null,
     [quizzes, selectedQuizId]
@@ -278,18 +290,44 @@ export default function QuizzesManager({
   }
 
   function handleDeleteQuiz(id: string, title: string) {
-    if (!window.confirm(`هل أنت متأكد من حذف الامتحان "${title}" وجميع أسئلته؟`)) {
-      return;
-    }
+    setConfirmTarget({ kind: "quiz", id, title });
+  }
+
+  function handleDuplicateQuiz(id: string) {
     setMsg(null);
     startTransition(async () => {
-      const res = await deleteQuizAction(id);
+      const res = await duplicateQuizAction(id);
       if (!res.ok) {
-        setMsg({ type: "error", text: res.error ?? "تعذر الحذف." });
+        setMsg({ type: "error", text: res.error ?? "تعذر تكرار الامتحان." });
         return;
       }
-      setMsg({ type: "success", text: "تم حذف الامتحان ✓" });
-      if (selectedQuizId === id) setSelectedQuizId("");
+      setMsg({ type: "success", text: "تم تكرار الامتحان بكل أسئلته بنجاح ✓" });
+      if (res.id) setSelectedQuizId(res.id);
+      router.refresh();
+    });
+  }
+
+  function handleDuplicateQuestion(id: string) {
+    setMsg(null);
+    startTransition(async () => {
+      const res = await duplicateQuestionAction(id);
+      if (!res.ok) {
+        setMsg({ type: "error", text: res.error ?? "تعذر تكرار السؤال." });
+        return;
+      }
+      setMsg({ type: "success", text: "تم تكرار السؤال ✓" });
+      router.refresh();
+    });
+  }
+
+  function handleMoveQuestion(id: string, dir: "up" | "down") {
+    setMsg(null);
+    startTransition(async () => {
+      const res = await moveQuestionAction(id, dir);
+      if (!res.ok) {
+        setMsg({ type: "error", text: res.error ?? "تعذر تغيير ترتيب السؤال." });
+        return;
+      }
       router.refresh();
     });
   }
@@ -332,15 +370,31 @@ export default function QuizzesManager({
   }
 
   function handleDeleteQuestion(id: string) {
-    if (!window.confirm("هل تريد حذف هذا السؤال؟")) return;
+    setConfirmTarget({ kind: "question", id });
+  }
+
+  function executeConfirmDelete() {
+    if (!confirmTarget) return;
+    const target = confirmTarget;
+    setConfirmTarget(null);
     setMsg(null);
     startTransition(async () => {
-      const res = await deleteQuestionAction(id);
-      if (!res.ok) {
-        setMsg({ type: "error", text: res.error ?? "تعذر حذف السؤال." });
-        return;
+      if (target.kind === "quiz") {
+        const res = await deleteQuizAction(target.id);
+        if (!res.ok) {
+          setMsg({ type: "error", text: res.error ?? "تعذر الحذف." });
+          return;
+        }
+        setMsg({ type: "success", text: "تم حذف الامتحان ✓" });
+        if (selectedQuizId === target.id) setSelectedQuizId("");
+      } else {
+        const res = await deleteQuestionAction(target.id);
+        if (!res.ok) {
+          setMsg({ type: "error", text: res.error ?? "تعذر حذف السؤال." });
+          return;
+        }
+        setMsg({ type: "success", text: "تم حذف السؤال ✓" });
       }
-      setMsg({ type: "success", text: "تم حذف السؤال ✓" });
       router.refresh();
     });
   }
@@ -736,7 +790,20 @@ export default function QuizzesManager({
                         {aCount} محاولة · {q.time_limit_minutes} دقيقة
                       </p>
                     </div>
-                    <div className="flex gap-1.5">
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        title="تكرار الامتحان بكل أسئلته"
+                        disabled={isPending}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDuplicateQuiz(q.id);
+                        }}
+                        className="flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-gray-200 hover:bg-white/20"
+                      >
+                        <Copy className="h-3 w-3" />
+                        تكرار
+                      </button>
                       <button
                         type="button"
                         onClick={(e) => {
@@ -1013,14 +1080,45 @@ export default function QuizzesManager({
                         </p>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      onClick={() => handleDeleteQuestion(q.id)}
-                      className="shrink-0 rounded-full bg-rose-500/20 px-3 py-1 text-xs font-bold text-rose-300 hover:bg-rose-500/30"
-                    >
-                      حذف
-                    </button>
+                    <div className="flex shrink-0 flex-wrap items-center gap-1">
+                      <button
+                        type="button"
+                        title="تحريك لأعلى"
+                        disabled={idx === 0 || isPending}
+                        onClick={() => handleMoveQuestion(q.id, "up")}
+                        className="rounded-lg border border-white/10 bg-white/5 p-1.5 text-gray-200 hover:bg-white/15 disabled:opacity-30"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        title="تحريك لأسفل"
+                        disabled={
+                          idx === selectedQuestions.length - 1 || isPending
+                        }
+                        onClick={() => handleMoveQuestion(q.id, "down")}
+                        className="rounded-lg border border-white/10 bg-white/5 p-1.5 text-gray-200 hover:bg-white/15 disabled:opacity-30"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        title="تكرار السؤال"
+                        disabled={isPending}
+                        onClick={() => handleDuplicateQuestion(q.id)}
+                        className="rounded-lg border border-white/10 bg-white/5 p-1.5 text-gray-200 hover:bg-white/15"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => handleDeleteQuestion(q.id)}
+                        className="rounded-full bg-rose-500/20 px-3 py-1 text-xs font-bold text-rose-300 hover:bg-rose-500/30"
+                      >
+                        حذف
+                      </button>
+                    </div>
                   </div>
                 </li>
               ))}
@@ -1179,6 +1277,22 @@ export default function QuizzesManager({
           </section>
         </>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmTarget)}
+        title={
+          confirmTarget?.kind === "quiz" ? "حذف الامتحان" : "حذف السؤال"
+        }
+        message={
+          confirmTarget?.kind === "quiz"
+            ? `هل أنت متأكد من حذف الامتحان "${confirmTarget.title}" وجميع أسئلته؟`
+            : "هل أنت متأكد من حذف هذا السؤال؟"
+        }
+        confirmLabel="تأكيد الحذف"
+        loading={isPending}
+        onCancel={() => setConfirmTarget(null)}
+        onConfirm={executeConfirmDelete}
+      />
     </div>
   );
 }

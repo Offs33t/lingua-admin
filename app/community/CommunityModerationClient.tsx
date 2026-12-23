@@ -10,6 +10,7 @@ import {
   Trash2,
 } from "lucide-react";
 import MathText from "@/app/components/MathText";
+import ConfirmDialog from "@/app/components/ConfirmDialog";
 import { formatCairoDateTime } from "@/lib/datetime";
 import {
   deleteForumPostAction,
@@ -75,6 +76,11 @@ export default function CommunityModerationClient({
     type: "success" | "error";
     text: string;
   } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<
+    | { kind: "post"; post: ForumPostItem }
+    | { kind: "reply"; replyId: string }
+    | null
+  >(null);
 
   const counts = useMemo(
     () => ({
@@ -197,31 +203,34 @@ export default function CommunityModerationClient({
   }
 
   function handleDeletePost(post: ForumPostItem) {
-    if (!window.confirm(`هل تريد حذف منشور "${post.title}" وجميع ردوده؟`)) {
-      return;
-    }
-    setMsg(null);
-    startTransition(async () => {
-      const res = await deleteForumPostAction(post.id);
-      if (!res.ok) {
-        setMsg({ type: "error", text: res.error ?? "تعذر حذف المنشور." });
-        return;
-      }
-      setMsg({ type: "success", text: "تم حذف المنشور بنجاح ✓" });
-      router.refresh();
-    });
+    setConfirmDelete({ kind: "post", post });
   }
 
   function handleDeleteReply(replyId: string) {
-    if (!window.confirm("هل تريد حذف هذا الرد؟")) return;
+    setConfirmDelete({ kind: "reply", replyId });
+  }
+
+  function executeConfirmDelete() {
+    if (!confirmDelete) return;
+    const target = confirmDelete;
+    setConfirmDelete(null);
     setMsg(null);
     startTransition(async () => {
-      const res = await deleteForumReplyAction(replyId);
-      if (!res.ok) {
-        setMsg({ type: "error", text: res.error ?? "تعذر حذف الرد." });
-        return;
+      if (target.kind === "post") {
+        const res = await deleteForumPostAction(target.post.id);
+        if (!res.ok) {
+          setMsg({ type: "error", text: res.error ?? "تعذر حذف المنشور." });
+          return;
+        }
+        setMsg({ type: "success", text: "تم حذف المنشور بنجاح ✓" });
+      } else {
+        const res = await deleteForumReplyAction(target.replyId);
+        if (!res.ok) {
+          setMsg({ type: "error", text: res.error ?? "تعذر حذف الرد." });
+          return;
+        }
+        setMsg({ type: "success", text: "تم حذف الرد بنجاح ✓" });
       }
-      setMsg({ type: "success", text: "تم حذف الرد بنجاح ✓" });
       router.refresh();
     });
   }
@@ -543,6 +552,20 @@ export default function CommunityModerationClient({
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(confirmDelete)}
+        title={confirmDelete?.kind === "post" ? "حذف المنشور" : "حذف الرد"}
+        message={
+          confirmDelete?.kind === "post"
+            ? `هل تريد حذف منشور "${confirmDelete.post.title}" وجميع ردوده؟`
+            : "هل تريد حذف هذا الرد المخالف؟"
+        }
+        confirmLabel="تأكيد الحذف"
+        loading={isPending}
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={executeConfirmDelete}
+      />
     </div>
   );
 }

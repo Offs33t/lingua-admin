@@ -1,12 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Copy, FolderEdit, Share2 } from "lucide-react";
 import AdminShell, { type DashboardSection } from "./components/AdminShell";
 import SlideOverDrawer from "./components/SlideOverDrawer";
 import SubmitButton from "./components/SubmitButton";
 import EditToggle, { type QuizOption } from "./EditToggle";
+import LessonItemsBuilder from "./LessonItemsBuilder";
 import MediaUploadField from "./MediaUploadField";
 import BunnyUploadField from "./BunnyUploadField";
 import ConfirmDeleteButton from "./ConfirmDeleteButton";
@@ -28,7 +30,11 @@ import {
   addGrade,
   addLesson,
   deleteItem,
+  duplicateCourseAction,
+  duplicateLessonAction,
   moveItem,
+  moveLessonToUnitAction,
+  renameUnitAction,
   toggleFree,
   togglePrerequisite,
   togglePublish,
@@ -217,6 +223,26 @@ export default function AdminCommandCenter({
   const [lessonDrawerOpen, setLessonDrawerOpen] = useState(false);
   const [settingsDrawerOpen, setSettingsDrawerOpen] = useState(false);
   const [newLessonProvider, setNewLessonProvider] = useState<string>("direct");
+  const [isMutating, startMutation] = useTransition();
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [unitDrawerOpen, setUnitDrawerOpen] = useState(false);
+  const [editingUnitOld, setEditingUnitOld] = useState("");
+  const [editingUnitNew, setEditingUnitNew] = useState("");
+
+  function showToast(text: string) {
+    setToastMsg(text);
+    setTimeout(() => setToastMsg((prev) => (prev === text ? null : prev)), 3000);
+  }
+
+  function handleCopyCourseShareLink(courseId: string) {
+    const base = (
+      process.env.NEXT_PUBLIC_STUDENT_APP_URL || "https://lingua-edu.vercel.app"
+    ).replace(/\/+$/, "");
+    const url = `${base}/courses/${courseId}`;
+    navigator.clipboard?.writeText(url).then(() => {
+      showToast("تم نسخ رابط مشاركة الكورس ✓");
+    });
+  }
 
   const activeGradeId =
     grades.some((g) => g.id === selectedGradeId)
@@ -243,6 +269,14 @@ export default function AdminCommandCenter({
         : [],
     [lessons, activeCourse]
   );
+
+  const activeCourseUnits = useMemo(() => {
+    const set = new Set<string>();
+    for (const l of activeCourseLessons) {
+      if (l.unit_title?.trim()) set.add(l.unit_title.trim());
+    }
+    return Array.from(set);
+  }, [activeCourseLessons]);
 
   const meta = SECTION_META[section];
 
@@ -435,6 +469,11 @@ export default function AdminCommandCenter({
       {/* SECTION 2: CONTENT & COURSES (Horizontal Split-Pane) */}
       {section === "content" && (
         <div className="space-y-5">
+          {toastMsg && (
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-4 py-2 text-xs font-bold text-emerald-300">
+              {toastMsg}
+            </div>
+          )}
           {/* Grade Horizontal Filter Strip + Action Buttons */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#11131C]/90 p-3.5 backdrop-blur-xl">
             <div className="flex flex-wrap items-center gap-2">
@@ -576,6 +615,33 @@ export default function AdminCommandCenter({
                         >
                           <MoveButtons table="courses" id={c.id} />
                           <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              title="نسخ رابط مشاركة الكورس"
+                              onClick={() => handleCopyCourseShareLink(c.id)}
+                              className={`${smallBtn} flex items-center gap-1 border border-white/[0.08] bg-white/[0.04] text-slate-200 hover:bg-white/10`}
+                            >
+                              <Share2 className="h-3 w-3" />
+                              مشاركة
+                            </button>
+                            <button
+                              type="button"
+                              title="تكرار الكورس بكل حصصه وعناصره"
+                              disabled={isMutating}
+                              onClick={() => {
+                                startMutation(async () => {
+                                  const res = await duplicateCourseAction(c.id);
+                                  if (res.ok) {
+                                    showToast("تم نسخ الكورس وحصصه بنجاح ✓");
+                                    router.refresh();
+                                  }
+                                });
+                              }}
+                              className={`${smallBtn} flex items-center gap-1 border border-white/[0.08] bg-white/[0.04] text-slate-200 hover:bg-white/10 disabled:opacity-50`}
+                            >
+                              <Copy className="h-3 w-3" />
+                              نسخ
+                            </button>
                             <EditToggle
                               table="courses"
                               id={c.id}
@@ -652,6 +718,29 @@ export default function AdminCommandCenter({
                     </button>
                   </div>
 
+                  {activeCourseUnits.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/[0.08] bg-[#090A0F]/60 px-3 py-2">
+                      <span className="text-[11px] font-bold text-slate-400">
+                        الوحدات ({activeCourseUnits.length}):
+                      </span>
+                      {activeCourseUnits.map((u) => (
+                        <button
+                          key={u}
+                          type="button"
+                          onClick={() => {
+                            setEditingUnitOld(u);
+                            setEditingUnitNew(u);
+                            setUnitDrawerOpen(true);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-indigo-500/30 bg-indigo-500/15 px-2.5 py-1 text-[11px] font-semibold text-indigo-300 transition hover:bg-indigo-500/25"
+                        >
+                          <FolderEdit className="h-3 w-3" />
+                          {u}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
                   {activeCourseLessons.length === 0 ? (
                     <div className="rounded-2xl border border-dashed border-white/[0.1] py-12 text-center text-xs text-slate-400">
                       لا توجد محاضرات في هذا الكورس بعد — اضغط &quot;+ إضافة محاضرة&quot; للبدء.
@@ -716,6 +805,58 @@ export default function AdminCommandCenter({
 
                             <div className="flex flex-wrap items-center gap-1.5">
                               <MoveButtons table="lessons" id={l.id} />
+                              <LessonItemsBuilder
+                                lessonId={l.id}
+                                lessonTitle={l.title}
+                                courseId={activeCourse.id}
+                                availableQuizzes={availableQuizzes}
+                              />
+                              {activeCourseUnits.length > 0 && (
+                                <select
+                                  aria-label="نقل الحصة لوحدة"
+                                  value={l.unit_title ?? ""}
+                                  disabled={isMutating}
+                                  onChange={(e) => {
+                                    const nextUnit = e.target.value || null;
+                                    startMutation(async () => {
+                                      const res = await moveLessonToUnitAction({
+                                        lesson_id: l.id,
+                                        unit_title: nextUnit,
+                                      });
+                                      if (res.ok) {
+                                        showToast("تم نقل الحصة للوحدة ✓");
+                                        router.refresh();
+                                      }
+                                    });
+                                  }}
+                                  className="rounded-lg border border-white/[0.08] bg-[#11131C] px-2 py-1 text-[11px] text-slate-200 outline-none focus:border-[#F43F5E]"
+                                >
+                                  <option value="">بدون وحدة</option>
+                                  {activeCourseUnits.map((u) => (
+                                    <option key={u} value={u}>
+                                      {u}
+                                    </option>
+                                  ))}
+                                </select>
+                              )}
+                              <button
+                                type="button"
+                                title="تكرار الحصة بكل عناصرها"
+                                disabled={isMutating}
+                                onClick={() => {
+                                  startMutation(async () => {
+                                    const res = await duplicateLessonAction(l.id);
+                                    if (res.ok) {
+                                      showToast("تم تكرار الحصة وعناصرها ✓");
+                                      router.refresh();
+                                    }
+                                  });
+                                }}
+                                className={`${smallBtn} flex items-center gap-1 border border-white/[0.08] bg-white/[0.04] text-slate-200 hover:bg-white/10 disabled:opacity-50`}
+                              >
+                                <Copy className="h-3 w-3" />
+                                تكرار
+                              </button>
                               <EditToggle
                                 table="lessons"
                                 id={l.id}
@@ -925,7 +1066,7 @@ export default function AdminCommandCenter({
           open={gradeDrawerOpen}
           onClose={() => setGradeDrawerOpen(false)}
           title="إضافة سنة دراسية جديدة"
-          subtitle="مثال: أولى ثانوي / تالتة ثانوي"
+          subtitle="الثانوية العامة: أولى ثانوي / تانية ثانوي / تالتة ثانوي"
           widthClass="max-w-md"
         >
           <form
@@ -1294,6 +1435,78 @@ export default function AdminCommandCenter({
           widthClass="max-w-xl"
         >
           <PlatformSettingsForm settings={platformSettings} embedded />
+        </SlideOverDrawer>
+      )}
+
+      {/* DRAWER 5: RENAME / REMOVE UNIT */}
+      {activeCourse && (
+        <SlideOverDrawer
+          open={unitDrawerOpen}
+          onClose={() => setUnitDrawerOpen(false)}
+          title={`تعديل الوحدة: ${editingUnitOld}`}
+          subtitle="إعادة تسمية الوحدة لجميع الحصص المرتبطة بها أو إزالة التجميع"
+          widthClass="max-w-md"
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              startMutation(async () => {
+                const res = await renameUnitAction({
+                  course_id: activeCourse.id,
+                  old_unit_title: editingUnitOld,
+                  new_unit_title: editingUnitNew.trim() || null,
+                });
+                if (res.ok) {
+                  setUnitDrawerOpen(false);
+                  showToast("تم تحديث الوحدة بنجاح ✓");
+                  router.refresh();
+                }
+              });
+            }}
+            className="space-y-4"
+          >
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-300">
+                اسم الوحدة الجديد (اتركه فارغاً لفك تجميع الوحدة)
+              </label>
+              <input
+                value={editingUnitNew}
+                onChange={(e) => setEditingUnitNew(e.target.value)}
+                placeholder="اسم الوحدة"
+                className={input}
+              />
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                disabled={isMutating}
+                className="flex-1 rounded-xl bg-[#F43F5E] py-2.5 text-xs font-bold text-white transition hover:bg-[#E11D48] disabled:opacity-50"
+              >
+                حفظ اسم الوحدة
+              </button>
+              <button
+                type="button"
+                disabled={isMutating}
+                onClick={() => {
+                  startMutation(async () => {
+                    const res = await renameUnitAction({
+                      course_id: activeCourse.id,
+                      old_unit_title: editingUnitOld,
+                      new_unit_title: null,
+                    });
+                    if (res.ok) {
+                      setUnitDrawerOpen(false);
+                      showToast("تم فك تجميع الوحدة ✓");
+                      router.refresh();
+                    }
+                  });
+                }}
+                className="rounded-xl bg-rose-500/20 px-4 py-2.5 text-xs font-bold text-rose-300 hover:bg-rose-500/30"
+              >
+                حذف التجميع
+              </button>
+            </div>
+          </form>
         </SlideOverDrawer>
       )}
     </AdminShell>
